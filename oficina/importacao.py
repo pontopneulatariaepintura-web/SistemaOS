@@ -7,6 +7,7 @@ Funciona em duas etapas, para caber no tempo limite do servidor:
 Rodar de novo nao duplica nada: cada registro guarda o id que tinha no sistema antigo.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import json
 import sqlite3
@@ -22,7 +23,7 @@ from oficina.util import parse_date
 URL_PADRAO = "https://ponto-pneu-sistemaos.pontopneulatariaepin.chatgpt.site"
 CABECALHOS = {"User-Agent": "Mozilla/5.0 (SistemaOS importacao)", "Accept": "application/json, */*"}
 TIPO_FOTO = {"initial": "entrada", "preparation": "preparacao", "finalized": "finalizado"}
-LIMITE_SEGUNDOS_LOTE = 18
+LIMITE_SEGUNDOS_LOTE = 25
 
 
 def _baixar(url, timeout=20):
@@ -64,152 +65,192 @@ def _numero(valor):
         return 0.0
 
 
-def _enfileirar(alvo, alvo_id, fotos):
-    novas = 0
-    for foto in fotos or []:
-        url = foto.get("url")
-        if not url:
-            continue
-        if ImportacaoFoto.query.filter_by(alvo=alvo, alvo_id=alvo_id, url=url).first():
-            continue
-        db.session.add(ImportacaoFoto(
-            alvo=alvo, alvo_id=alvo_id, url=url,
-            filename=(foto.get("filename") or "foto.jpg")[:255],
-            tipo=TIPO_FOTO.get(foto.get("kind"), None),
-        ))
-        novas += 1
-    return novas
-
-
-def _numero_os_livre(numero, origem_id):
+def _numero_os_livre(numero, origem_id, usados):
+    """Numero da OS sem repetir. usados: {numero_os: origem_id} ja no banco."""
     numero = (numero or "").strip() or f"IMP-{origem_id}"
-    candidato = numero
-    sufixo = 2
-    while True:
-        existente = OS.query.filter_by(numero_os=candidato).first()
-        if not existente or existente.origem_id == origem_id:
-            return candidato
+    candidato, sufixo = numero, 2
+    while candidato in usados and usados[candidato] != origem_id:
         candidato = f"{numero}-{sufixo}"
         sufixo += 1
+    usados[candidato] = origem_id
+    return candidato
+
+
+def _preencher_checklist(registro, item):
+    registro.placa = (item.get("plate") or item.get("budgetPlate") or "").upper()
+    registro.veiculo = item.get("vehicle") or item.get("budgetVehicle") or ""
+    registro.cliente = item.get("customer") or ""
+    registro.contato = item.get("contact") or ""
+    registro.seguradora = _seguradora(item.get("insurance")) if item.get("insurance") else ""
+    registro.vistoriador = item.get("inspector") or ""
+    registro.responsavel_orcamento = item.get("budgetResponsible") or ""
+    registro.responsavel_lataria = item.get("bodyResponsible") or ""
+    registro.tipo = "Orçamento" if (item.get("budgetKind") or "").lower().startswith("or") else "Vistoria"
+    criado = _data_hora(item.get("createdAt"))
+    registro.data = parse_date(item.get("budgetDate")) or (criado.date() if criado else None)
+    registro.criado_em = criado or datetime.utcnow()
+    registro.km = item.get("mileage")
+    registro.guinchado = bool(item.get("towed"))
+    registro.sensor_chuva = bool(item.get("rainSensor"))
+    registro.tem_avaria = bool(item.get("hasDamage"))
+    registro.avarias = item.get("damageNotes") or ""
+    registro.observacoes = item.get("notes") or ""
+    centavos = item.get("budgetCents")
+    registro.valor_orcamento = centavos / 100 if centavos is not None else None
+    itens = item.get("budgetItems") or []
+    registro.itens_orcamento = "\n".join(
+        " - ".join(str(v) for v in i.values() if v not in (None, "")) if isinstance(i, dict) else str(i)
+        for i in itens
+    )
+
+
+def _preencher_os(registro, item):
+    registro.cliente = item.get("cliente") or "Não informado"
+    registro.placa = (item.get("placa") or "").upper()
+    registro.seguradora = _seguradora(item.get("seguradora"))
+    registro.carro_modelo = item.get("carroModelo") or ""
+    registro.tipo_reparo = item.get("tipoReparo") or TIPOS_REPARO[0]
+    registro.tipo_operacao = item.get("tipoOperacao") or "Venda"
+    registro.descricao_servico = item.get("descricaoServico") or ""
+    registro.status = item.get("status") if item.get("status") in STATUS_FLOW else "CRIADA"
+    registro.data_entrada = parse_date(item.get("dataEntrada"))
+    registro.data_vistoria = parse_date(item.get("dataVistoria"))
+    registro.data_inicio_reparo = parse_date(item.get("dataInicioReparo"))
+    registro.previsao_entrega = parse_date(item.get("previsaoEntrega"))
+    registro.valor_pecas = _numero(item.get("valorPecas"))
+    registro.valor_mao_obra = _numero(item.get("valorMaoObra"))
+    registro.valor_os = _numero(item.get("valorOs"))
+    registro.valor_negociado = registro.valor_os
+    registro.franquia = _numero(item.get("franquia"))
+    registro.faturado_maxpar = _numero(item.get("valorFaturarMaxpar"))
+    for campo in ("custo_pecas", "orcamento", "total_receber", "contrapartida_financeira"):
+        if getattr(registro, campo) is None:
+            setattr(registro, campo, 0)
+
+
+def _preencher_peca(registro, item):
+    registro.nome = item.get("nome") or f"Peça {item.get('codigo') or item['id']}"
+    registro.codigo = item.get("codigo") or ""
+    registro.fornecedor = item.get("marca") or ""
+    registro.condicao = item.get("condicao") or "Original"
+    registro.quantidade = int(_numero(item.get("quantidade")))
+    registro.estoque_minimo = int(_numero(item.get("estoqueMinimo")))
+    registro.valor_unitario = _numero(item.get("valorUnitario"))
+    registro.vendido = bool(item.get("vendido"))
+    registro.vendido_em = _data_hora(item.get("vendidoEm"))
 
 
 def importar_registros(base):
+    """Importa tudo com poucas consultas ao banco (o banco pode estar longe do servidor)."""
     sistema = _json(base, "/api/sistema")
     checklists = _json(base, "/api/checklists").get("checklists", [])
     resumo = {"os": 0, "pecas": 0, "checklists": 0, "fotos_na_fila": 0}
 
-    # ---- checklists
-    mapa_checklist = {}
-    for item in checklists:
-        origem = f"cl-{item['id']}"
-        registro = Checklist.query.filter_by(origem_id=origem).first()
-        if not registro:
-            registro = Checklist(origem_id=origem, criado_por="importação")
-            db.session.add(registro)
-            resumo["checklists"] += 1
-        registro.placa = (item.get("plate") or item.get("budgetPlate") or "").upper()
-        registro.veiculo = item.get("vehicle") or item.get("budgetVehicle") or ""
-        registro.cliente = item.get("customer") or ""
-        registro.contato = item.get("contact") or ""
-        registro.seguradora = _seguradora(item.get("insurance")) if item.get("insurance") else ""
-        registro.vistoriador = item.get("inspector") or ""
-        registro.responsavel_orcamento = item.get("budgetResponsible") or ""
-        registro.responsavel_lataria = item.get("bodyResponsible") or ""
-        registro.tipo = "Orçamento" if (item.get("budgetKind") or "").lower().startswith("or") else "Vistoria"
-        criado = _data_hora(item.get("createdAt"))
-        registro.data = parse_date(item.get("budgetDate")) or (criado.date() if criado else None)
-        registro.criado_em = criado or datetime.utcnow()
-        registro.km = item.get("mileage")
-        registro.guinchado = bool(item.get("towed"))
-        registro.sensor_chuva = bool(item.get("rainSensor"))
-        registro.tem_avaria = bool(item.get("hasDamage"))
-        registro.avarias = item.get("damageNotes") or ""
-        registro.observacoes = item.get("notes") or ""
-        centavos = item.get("budgetCents")
-        registro.valor_orcamento = centavos / 100 if centavos is not None else None
-        itens = item.get("budgetItems") or []
-        registro.itens_orcamento = "\n".join(
-            " - ".join(str(v) for v in i.values() if v not in (None, "")) if isinstance(i, dict) else str(i)
-            for i in itens
-        )
-        db.session.flush()
-        mapa_checklist[item["id"]] = registro
-        resumo["fotos_na_fila"] += _enfileirar("checklist", registro.id, item.get("photos"))
+    # Carrega de uma vez o que ja existe
+    cl_existentes = {c.origem_id: c for c in Checklist.query.filter(Checklist.origem_id.isnot(None))}
+    os_existentes = {o.origem_id: o for o in OS.query.filter(OS.origem_id.isnot(None))}
+    pecas_existentes = {p.origem_id: p for p in EstoquePeca.query.filter(EstoquePeca.origem_id.isnot(None))}
+    numeros_usados = dict(db.session.query(OS.numero_os, OS.origem_id).all())
+    na_fila = {(f.alvo, f.alvo_id, f.url) for f in db.session.query(
+        ImportacaoFoto.alvo, ImportacaoFoto.alvo_id, ImportacaoFoto.url)}
 
-    # ---- ordens de servico
-    for item in sistema.get("ordens", []):
-        origem = f"os-{item['id']}"
-        registro = OS.query.filter_by(origem_id=origem).first()
-        numero = _numero_os_livre(item.get("numeroOs"), origem)
-        if not registro:
-            registro = OS(origem_id=origem, numero_os=numero, criado_por="importação")
-            db.session.add(registro)
-            resumo["os"] += 1
-        registro.numero_os = numero
-        registro.cliente = item.get("cliente") or "Não informado"
-        registro.placa = (item.get("placa") or "").upper()
-        registro.seguradora = _seguradora(item.get("seguradora"))
-        registro.carro_modelo = item.get("carroModelo") or ""
-        registro.tipo_reparo = item.get("tipoReparo") if item.get("tipoReparo") in TIPOS_REPARO else (item.get("tipoReparo") or TIPOS_REPARO[0])
-        registro.tipo_operacao = item.get("tipoOperacao") or "Venda"
-        registro.descricao_servico = item.get("descricaoServico") or ""
-        registro.status = item.get("status") if item.get("status") in STATUS_FLOW else "CRIADA"
-        registro.data_entrada = parse_date(item.get("dataEntrada"))
-        registro.data_vistoria = parse_date(item.get("dataVistoria"))
-        registro.data_inicio_reparo = parse_date(item.get("dataInicioReparo"))
-        registro.previsao_entrega = parse_date(item.get("previsaoEntrega"))
-        registro.valor_pecas = _numero(item.get("valorPecas"))
-        registro.valor_mao_obra = _numero(item.get("valorMaoObra"))
-        registro.valor_os = _numero(item.get("valorOs"))
-        registro.valor_negociado = registro.valor_os
-        registro.franquia = _numero(item.get("franquia"))
-        registro.faturado_maxpar = _numero(item.get("valorFaturarMaxpar"))
-        for campo in ("custo_pecas", "orcamento", "total_receber", "contrapartida_financeira"):
-            if getattr(registro, campo) is None:
-                setattr(registro, campo, 0)
-        db.session.flush()
+    with db.session.no_autoflush:
+        pares_cl, pares_os, pares_pecas = [], [], []
+        for item in checklists:
+            origem = f"cl-{item['id']}"
+            registro = cl_existentes.get(origem)
+            if not registro:
+                registro = Checklist(origem_id=origem, criado_por="importação")
+                db.session.add(registro)
+                resumo["checklists"] += 1
+            _preencher_checklist(registro, item)
+            pares_cl.append((registro, item))
+
+        for item in sistema.get("ordens", []):
+            origem = f"os-{item['id']}"
+            registro = os_existentes.get(origem)
+            numero = _numero_os_livre(item.get("numeroOs"), origem, numeros_usados)
+            if not registro:
+                registro = OS(origem_id=origem, criado_por="importação")
+                db.session.add(registro)
+                resumo["os"] += 1
+            registro.numero_os = numero
+            _preencher_os(registro, item)
+            pares_os.append((registro, item))
+
+        for item in sistema.get("pecas", []):
+            origem = f"peca-{item['id']}"
+            registro = pecas_existentes.get(origem)
+            if not registro:
+                registro = EstoquePeca(origem_id=origem, localizacao="Oficina")
+                db.session.add(registro)
+                resumo["pecas"] += 1
+            _preencher_peca(registro, item)
+            pares_pecas.append((registro, item))
+
+    db.session.flush()  # um flush so: gera os ids dos registros novos
+
+    mapa_checklist = {item["id"]: registro for registro, item in pares_cl}
+    for registro, item in pares_os:
         checklist = mapa_checklist.get(item.get("checklistId"))
         if checklist:
             registro.checklist_id = checklist.id
             checklist.os_id = registro.id
-        resumo["fotos_na_fila"] += _enfileirar("os", registro.id, item.get("fotos"))
 
-    # ---- pecas
-    for item in sistema.get("pecas", []):
-        origem = f"peca-{item['id']}"
-        registro = EstoquePeca.query.filter_by(origem_id=origem).first()
-        if not registro:
-            registro = EstoquePeca(origem_id=origem, localizacao="Oficina")
-            db.session.add(registro)
-            resumo["pecas"] += 1
-        registro.nome = item.get("nome") or f"Peça {item.get('codigo') or item['id']}"
-        registro.codigo = item.get("codigo") or ""
-        registro.fornecedor = item.get("marca") or ""
-        registro.condicao = item.get("condicao") or "Original"
-        registro.quantidade = int(_numero(item.get("quantidade")))
-        registro.estoque_minimo = int(_numero(item.get("estoqueMinimo")))
-        registro.valor_unitario = _numero(item.get("valorUnitario"))
-        registro.vendido = bool(item.get("vendido"))
-        registro.vendido_em = _data_hora(item.get("vendidoEm"))
-        db.session.flush()
-        resumo["fotos_na_fila"] += _enfileirar("peca", registro.id, item.get("fotos"))
+    def enfileirar(alvo, alvo_id, fotos):
+        for foto in fotos or []:
+            url = foto.get("url")
+            if not url or (alvo, alvo_id, url) in na_fila:
+                continue
+            na_fila.add((alvo, alvo_id, url))
+            db.session.add(ImportacaoFoto(
+                alvo=alvo, alvo_id=alvo_id, url=url,
+                filename=(foto.get("filename") or "foto.jpg")[:255],
+                tipo=TIPO_FOTO.get(foto.get("kind")),
+            ))
+            resumo["fotos_na_fila"] += 1
+
+    for registro, item in pares_cl:
+        enfileirar("checklist", registro.id, item.get("photos"))
+    for registro, item in pares_os:
+        enfileirar("os", registro.id, item.get("fotos"))
+    for registro, item in pares_pecas:
+        enfileirar("peca", registro.id, item.get("fotos"))
 
     db.session.commit()
     return resumo
 
 
-def baixar_lote_fotos(base):
-    """Baixa fotos pendentes ate o limite de tempo. Retorna (baixadas, erros)."""
+def baixar_lote_fotos(base, tamanho_lote=12):
+    """Baixa fotos pendentes em paralelo, em lotes, ate o limite de tempo.
+
+    Retorna (baixadas, erros).
+    """
     inicio = time.monotonic()
     baixadas = erros = 0
     while time.monotonic() - inicio < LIMITE_SEGUNDOS_LOTE:
-        item = ImportacaoFoto.query.filter_by(status="pendente").order_by(ImportacaoFoto.id).first()
-        if not item:
+        lote = (ImportacaoFoto.query.filter_by(status="pendente")
+                .order_by(ImportacaoFoto.id).limit(tamanho_lote).all())
+        if not lote:
             break
-        try:
-            dados, tipo_conteudo = _baixar(base.rstrip("/") + item.url, timeout=15)
-            if not dados:
-                raise ValueError("arquivo vazio")
+
+        def baixar(item):
+            try:
+                dados, tipo_conteudo = _baixar(base.rstrip("/") + item.url, timeout=15)
+                if not dados:
+                    raise ValueError("arquivo vazio")
+                return item, dados, tipo_conteudo, None
+            except Exception as erro:  # noqa: BLE001 - registra qualquer falha e segue
+                return item, None, None, str(erro)[:250]
+
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            resultados = list(executor.map(baixar, lote))
+
+        for item, dados, tipo_conteudo, erro in resultados:
+            if erro:
+                item.status, item.erro = "erro", erro
+                erros += 1
+                continue
             comum = {"filename": item.filename, "content_type": tipo_conteudo or "image/jpeg",
                      "data": dados, "origem_url": item.url}
             if item.alvo == "os":
@@ -220,12 +261,6 @@ def baixar_lote_fotos(base):
                 db.session.add(ChecklistFoto(checklist_id=item.alvo_id, tipo=item.tipo or "entrada", **comum))
             item.status = "ok"
             baixadas += 1
-        except Exception as erro:  # noqa: BLE001 - registra qualquer falha e segue
-            db.session.rollback()
-            item = db.session.get(ImportacaoFoto, item.id)
-            item.status = "erro"
-            item.erro = str(erro)[:250]
-            erros += 1
         db.session.commit()
     return baixadas, erros
 

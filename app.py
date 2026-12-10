@@ -38,6 +38,10 @@ def create_app(config_class=Config):
     _registrar_filtros(app)
     _registrar_erros(app)
 
+    @app.route("/favicon.ico")
+    def favicon():
+        return app.send_static_file("img/favicon.png")
+
     @app.context_processor
     def dados_globais():
         return {
