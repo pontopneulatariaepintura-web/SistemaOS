@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, csrf with context %}
+{% block title %}Novo usuário{% endblock %}
+{% block content %}
+<a class="voltar" href="{{ url_for('usuarios.index') }}">{{ icone('voltar') }}Usuários</a>
+<div class="cabecalho"><div><h1>Novo usuário</h1></div></div>
+
+<form method="post" class="form-layout" style="max-width:720px">
+  {{ csrf() }}
+  <fieldset class="grupo">
+    <legend>Acesso</legend>
+    <div class="campos">
+      <div class="campo">
+        <label for="f-username">Login<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <input id="f-username" type="text" name="username" value="{{ username }}" required autocomplete="off" autocapitalize="none">
+      </div>
+      <div class="campo">
+        <label for="f-password">Senha inicial<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <input id="f-password" type="password" name="password" required autocomplete="new-password">
+        <p class="ajuda">A pessoa pode trocar depois em “Alterar senha”.</p>
+      </div>
+      <div class="campo">
+        <label for="f-role">Perfil</label>
+        <select id="f-role" name="role">
+          {% for valor, nome in perfis.items() %}<option value="{{ valor }}" {% if role == valor %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </fieldset>
+  <div class="form-barra">
+    <button class="btn btn-primario" type="submit">{{ icone('check') }}Criar usuário</button>
+    <a class="btn" href="{{ url_for('usuarios.index') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

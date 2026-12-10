@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, botao_post with context %}
+{% block title %}Usuários{% endblock %}
+{% block content %}
+<div class="cabecalho">
+  <div>
+    <h1>Usuários</h1>
+    <p class="resumo">Administradores podem excluir registros, gerar o fechamento financeiro e importar peças.</p>
+  </div>
+  <div class="acoes"><a class="btn btn-primario" href="{{ url_for('usuarios.novo') }}">{{ icone('mais') }}Novo usuário</a></div>
+</div>
+
+<div class="tabela-wrap">
+  <table>
+    <thead><tr><th>Usuário</th><th>Perfil</th><th>Criado em</th><th></th></tr></thead>
+    <tbody>
+      {% for u in usuarios %}
+      <tr>
+        <td><b>{{ u.username }}</b>{% if u.id == session.get('user_id') %} <span class="muted">(você)</span>{% endif %}</td>
+        <td>{% if u.role == 'admin' %}<span class="selo selo-neutro" style="background:var(--sinal-claro);color:#6d4700">Administrador</span>{% else %}<span class="selo selo-neutro">Usuário</span>{% endif %}</td>
+        <td class="num" style="text-align:left">{{ u.created_at|data_hora('') }}</td>
+        <td class="acoes-cel">
+          {% if u.username != 'admin' and u.id != session.get('user_id') %}
+          {{ botao_post(url_for('usuarios.excluir', id=u.id), 'Excluir', 'btn btn-sm btn-perigo', confirmar='Excluir o usuário ' ~ u.username ~ '?') }}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

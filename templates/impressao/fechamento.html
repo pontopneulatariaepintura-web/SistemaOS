@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fechamento #{{ fechamento.id }} | Relatório financeiro</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/impressao.css') }}">
+</head>
+<body>
+  <div class="barra">
+    <button class="btn btn-primario" type="button" onclick="window.print()">Imprimir relatório</button>
+    <a class="btn" href="{{ url_for('financeiro.relatorio_xlsx', id=fechamento.id) }}">Baixar Excel</a>
+    <a class="btn" href="{{ url_for('financeiro.relatorio_docx', id=fechamento.id) }}">Baixar Word</a>
+    <a class="btn" href="{{ url_for('financeiro.index') }}">Voltar ao financeiro</a>
+  </div>
+
+  <main class="folha">
+    <header class="doc-topo">
+      <img src="{{ url_for('static', filename='img/logo-ponto-pneu-256.png') }}" alt="Logo Ponto do Pneu">
+      <div>
+        <div class="doc-oficina">Ponto do Pneu Auto Center</div>
+        <p class="doc-sub">Relatório de fechamento financeiro</p>
+        <p class="doc-sub">Gerado em {{ fechamento.criado_em|data_hora }} por {{ fechamento.criado_por or '-' }}</p>
+      </div>
+      <div class="doc-numero">
+        <span>Fechamento</span>
+        <strong>#{{ fechamento.id }}</strong>
+      </div>
+    </header>
+
+    <section class="secao">
+      <h2>Resumo</h2>
+      <div class="valores">
+        <div><span class="rotulo">Quantidade de OS</span><strong>{{ fechamento.quantidade_os or 0 }}</strong></div>
+        <div><span class="rotulo">Peças</span><strong>{{ fechamento.total_pecas|brl }}</strong></div>
+        <div><span class="rotulo">Mão de obra</span><strong>{{ fechamento.total_mao_obra|brl }}</strong></div>
+        <div><span class="rotulo">Custo de peças</span><strong>{{ fechamento.total_custo_pecas|brl }}</strong></div>
+        <div><span class="rotulo">Orçamento</span><strong>{{ fechamento.total_orcamento|brl }}</strong></div>
+        <div><span class="rotulo">Franquia</span><strong>{{ fechamento.total_franquia|brl }}</strong></div>
+        <div><span class="rotulo">Contrapartida financeira</span><strong>{{ fechamento.total_contrapartida_financeira|brl }}</strong></div>
+        <div><span class="rotulo">Total faturado MaxPar</span><strong>{{ fechamento.total_faturado_maxpar|brl }}</strong></div>
+      </div>
+      <div class="valores" style="grid-template-columns:1fr; margin-top:6px">
+        <div class="total"><span class="rotulo">Valor total das OS</span><strong style="font-size:20px">{{ fechamento.total_os|brl }}</strong></div>
+      </div>
+    </section>
+
+    <section class="secao">
+      <h2>Ordens incluídas</h2>
+      <table>
+        <thead>
+          <tr><th>OS</th><th>Cliente</th><th>Placa</th><th>Seguradora</th><th>Etapa</th><th class="num">Valor da OS</th><th class="num">Franquia</th><th class="num">A faturar MaxPar</th></tr>
+        </thead>
+        <tbody>
+          {% for item in itens %}
+          <tr>
+            <td>#{{ item.numero_os }}</td>
+            <td>{{ item.cliente or '-' }}</td>
+            <td>{{ item.placa or '-' }}</td>
+            <td>{{ item.seguradora or '-' }}</td>
+            <td>{{ item.status_label }}</td>
+            <td class="num">{{ item.valor_total|brl }}</td>
+            <td class="num">{{ item.franquia|brl }}</td>
+            <td class="num">{{ item.faturado_maxpar|brl }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5">Total ({{ itens|length }} OS)</td>
+            <td class="num">{{ itens|somar('valor_total')|brl }}</td>
+            <td class="num">{{ itens|somar('franquia')|brl }}</td>
+            <td class="num">{{ itens|somar('faturado_maxpar')|brl }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

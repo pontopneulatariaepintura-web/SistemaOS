@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, status, csrf with context %}
+{% block title %}Financeiro{% endblock %}
+{% block content %}
+<div class="cabecalho">
+  <div>
+    <h1>Financeiro</h1>
+    <p class="resumo">Valores das OS em aberto desde o último fechamento. O estoque não é alterado.</p>
+  </div>
+  <div class="acoes">
+    <a class="btn" href="{{ url_for('financeiro.excel_aberto', q=busca or None) }}">{{ icone('excel') }}Baixar Excel sem fechar</a>
+    {% if perfil_logado == 'admin' %}
+    <form method="post" action="{{ url_for('financeiro.fechar') }}"
+          data-confirmar="Gerar o fechamento agora? As {{ totais.quantidade }} OS em aberto saem do financeiro e entram no relatório. O estoque não é alterado.">
+      {{ csrf() }}
+      <button class="btn btn-primario" type="submit" {% if not totais.quantidade %}disabled{% endif %}>{{ icone('check') }}Gerar fechamento</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="totais">
+  <div><span class="cifra-legenda">OS em aberto</span><div class="cifra">{{ totais.quantidade }}</div></div>
+  <div><span class="cifra-legenda">Valor total das OS</span><div class="cifra">{{ totais.total_os|brl }}</div></div>
+  <div><span class="cifra-legenda">Total faturado MaxPar</span><div class="cifra">{{ totais.faturado_maxpar|brl }}</div></div>
+  <div><span class="cifra-legenda">Franquias</span><div class="cifra">{{ totais.franquia|brl }}</div></div>
+</div>
+
+<section class="painel">
+  <div class="painel-titulo">
+    <h2>OS em aberto</h2>
+    <form class="busca" method="get" role="search" style="max-width:340px">
+      <label class="sr-only" for="q">Pesquisar OS</label>
+      <input id="q" name="q" type="search" value="{{ busca }}" placeholder="Número da OS">
+      <button class="btn" type="submit">{{ icone('busca') }}<span class="sr-only">Pesquisar</span></button>
+      {% if busca %}<a class="btn btn-texto" href="{{ url_for('financeiro.index') }}">Limpar</a>{% endif %}
+    </form>
+  </div>
+  <div class="tabela-wrap">
+    <table>
+      <thead>
+        <tr><th>OS</th><th>Cliente</th><th>Placa</th><th>Etapa</th><th>Operação</th><th class="num">Franquia</th><th class="num">A faturar MaxPar</th><th class="num">Valor da OS</th></tr>
+      </thead>
+      <tbody>
+        {% for os in ordens %}
+        <tr>
+          <td><a href="{{ url_for('ordens.editar', id=os.id) }}"><b>#{{ os.numero_os }}</b></a></td>
+          <td>{{ os.cliente or '-' }}</td>
+          <td>{{ os.placa or '-' }}</td>
+          <td>{{ status(os.status) }}</td>
+          <td>{{ os.tipo_operacao or '-' }}</td>
+          <td class="num">{{ os.franquia|brl }}</td>
+          <td class="num">{{ os.faturado_maxpar|brl }}</td>
+          <td class="num"><b>{{ os.valor_total|brl }}</b></td>
+        </tr>
+        {% else %}
+        <tr class="tabela-vazia"><td colspan="8">{% if busca %}Nenhuma OS em aberto com “{{ busca }}”.{% else %}Nenhuma OS em aberto. O financeiro está zerado desde o último fechamento.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if ordens %}
+      <tfoot>
+        <tr><td colspan="5">Total</td><td class="num">{{ totais.franquia|brl }}</td><td class="num">{{ ordens|somar('faturado_maxpar')|brl }}</td><td class="num">{{ totais.total_os|brl }}</td></tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</section>
+
+<section class="painel">
+  <div class="painel-titulo"><h2>Fechamentos anteriores</h2></div>
+  <div class="tabela-wrap">
+    <table>
+      <thead>
+        <tr><th>Nº</th><th>Data</th><th>Feito por</th><th class="num">OS</th><th class="num">Valor total</th><th class="num">Franquia</th><th class="num">Faturado MaxPar</th><th class="num">Arquivos</th></tr>
+      </thead>
+      <tbody>
+        {% for f in fechamentos %}
+        <tr>
+          <td><a href="{{ url_for('financeiro.relatorio', id=f.id) }}"><b>#{{ f.id }}</b></a></td>
+          <td class="num" style="text-align:left">{{ f.criado_em|data_hora }}</td>
+          <td>{{ f.criado_por or '-' }}</td>
+          <td class="num">{{ f.quantidade_os }}</td>
+          <td class="num">{{ f.total_os|brl }}</td>
+          <td class="num">{{ f.total_franquia|brl }}</td>
+          <td class="num">{{ f.total_faturado_maxpar|brl }}</td>
+          <td class="acoes-cel">
+            <a class="btn btn-sm" href="{{ url_for('financeiro.relatorio', id=f.id) }}">Ver</a>
+            <a class="btn btn-sm" href="{{ url_for('financeiro.relatorio_xlsx', id=f.id) }}" title="Baixar Excel">Excel</a>
+            <a class="btn btn-sm" href="{{ url_for('financeiro.relatorio_docx', id=f.id) }}" title="Baixar Word">Word</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr class="tabela-vazia"><td colspan="8">Nenhum fechamento gerado ainda.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

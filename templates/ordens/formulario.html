@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, placa, status, trilho, csrf, campo_moeda with context %}
+{% set editando = os is not none %}
+{% set v = valores %}
+{% block title %}{{ 'Editar OS #' ~ os.numero_os if editando else 'Nova OS' }}{% endblock %}
+{% block content %}
+<a class="voltar" href="{{ url_for('ordens.lista') }}">{{ icone('voltar') }}Ordens de serviço</a>
+<div class="cabecalho">
+  <div>
+    {% if editando %}
+      <h1>OS #{{ os.numero_os }}</h1>
+      <p class="resumo">{{ placa(os.placa) }} {% if os.carro_modelo %}{{ os.carro_modelo }}, {% endif %}{{ os.cliente or 'cliente não informado' }}</p>
+    {% else %}
+      <h1>Nova ordem de serviço</h1>
+      <p class="resumo">Campos com <span style="color:var(--perigo)">*</span> são obrigatórios.</p>
+    {% endif %}
+  </div>
+  {% if editando %}
+  <div class="acoes">
+    {{ status(os.status) }}
+    <a class="btn" href="{{ url_for('ordens.imprimir', id=os.id) }}" target="_blank" rel="noopener">{{ icone('imprimir') }}Imprimir</a>
+  </div>
+  {% endif %}
+</div>
+
+<form method="post" enctype="multipart/form-data" class="form-layout" id="form-os">
+  {{ csrf() }}
+
+  {% if editando %}
+  <fieldset class="grupo">
+    <legend>Etapa</legend>
+    <div class="campos">
+      <div class="campo">
+        <label for="f-status">Etapa atual</label>
+        <select id="f-status" name="status">
+          {% for etapa in status_flow %}
+          <option value="{{ etapa }}" {% if v.get('status') == etapa %}selected{% endif %}>{{ status_labels[etapa] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="campo" style="align-self:end">{{ trilho(os) }}</div>
+    </div>
+  </fieldset>
+  {% endif %}
+
+  <fieldset class="grupo">
+    <legend>Cliente e veículo</legend>
+    <div class="campos campos-3">
+      <div class="campo">
+        <label for="f-numero_os">Número da OS<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <input id="f-numero_os" type="text" name="numero_os" value="{{ v.get('numero_os', '') }}" required autocomplete="off">
+      </div>
+      <div class="campo">
+        <label for="f-placa">Placa<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <input id="f-placa" class="input-placa" type="text" name="placa" value="{{ v.get('placa', '') }}" required maxlength="10" autocomplete="off" placeholder="ABC1D23">
+      </div>
+      <div class="campo">
+        <label for="f-carro_modelo">Carro / modelo</label>
+        <input id="f-carro_modelo" type="text" name="carro_modelo" value="{{ v.get('carro_modelo', '') }}" placeholder="Ex.: Onix 1.0 2022">
+      </div>
+      <div class="campo">
+        <label for="f-cliente">Cliente<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <input id="f-cliente" type="text" name="cliente" value="{{ v.get('cliente', '') }}" required>
+      </div>
+      <div class="campo">
+        <label for="f-seguradora">Seguradora<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <select id="f-seguradora" name="seguradora" required>
+          <option value="">Selecione</option>
+          {% for seguradora in seguradoras %}
+          <option value="{{ seguradora }}" {% if v.get('seguradora') == seguradora %}selected{% endif %}>{{ seguradora }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="campo">
+        <label for="f-veiculo_terceiro">Veículo de terceiro?</label>
+        <select id="f-veiculo_terceiro" name="veiculo_terceiro">
+          <option value="nao" {% if v.get('veiculo_terceiro') != 'sim' %}selected{% endif %}>Não</option>
+          <option value="sim" {% if v.get('veiculo_terceiro') == 'sim' %}selected{% endif %}>Sim</option>
+        </select>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Serviço</legend>
+    <div class="campos">
+      <div class="campo">
+        <label for="f-tipo_reparo">Tipo de reparo<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <select id="f-tipo_reparo" name="tipo_reparo" required>
+          <option value="">Selecione o que será feito</option>
+          {% for tipo in tipos_reparo %}
+          <option value="{{ tipo }}" {% if v.get('tipo_reparo') == tipo %}selected{% endif %}>{{ tipo }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="campo">
+        <label for="f-tipo_operacao">Tipo de operação</label>
+        <select id="f-tipo_operacao" name="tipo_operacao">
+          {% for operacao in operacoes_os %}
+          <option value="{{ operacao }}" {% if (v.get('tipo_operacao') or 'Venda') == operacao %}selected{% endif %}>{{ operacao }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="campo campo-inteiro">
+        <label for="f-descricao_servico">O que foi feito no carro</label>
+        <textarea id="f-descricao_servico" name="descricao_servico" rows="4">{{ v.get('descricao_servico', '') }}</textarea>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Prazos</legend>
+    <p class="grupo-ajuda">Vistoria, início do reparo e previsão de entrega aparecem nos avisos do painel 2 dias antes.</p>
+    <div class="campos campos-3">
+      {% for nome, rotulo in [('data_entrada','Entrada'), ('data_vistoria','Vistoria'), ('data_liberacao_vistoria','Liberação da vistoria'), ('data_inicio_reparo','Início do reparo'), ('previsao_entrega','Previsão de entrega'), ('data_pagamento','Pagamento')] %}
+      <div class="campo">
+        <label for="f-{{ nome }}">{{ rotulo }}</label>
+        <input id="f-{{ nome }}" type="date" name="{{ nome }}" value="{{ v.get(nome, '') }}">
+      </div>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Valores</legend>
+    <div class="campos campos-4">
+      {{ campo_moeda('valor_pecas', 'Valor de peças', v.get('valor_pecas', ''), obrigatorio=True) }}
+      {{ campo_moeda('valor_mao_obra', 'Mão de obra', v.get('valor_mao_obra', ''), obrigatorio=True) }}
+      {{ campo_moeda('custo_pecas', 'Custo de peças', v.get('custo_pecas', '')) }}
+      {{ campo_moeda('orcamento', 'Orçamento', v.get('orcamento', '')) }}
+      {{ campo_moeda('valor_os', 'Valor da OS', v.get('valor_os', ''), ajuda='Se ficar vazio, usa peças + mão de obra.') }}
+      {{ campo_moeda('franquia', 'Valor da franquia', v.get('franquia', '')) }}
+      {{ campo_moeda('contrapartida_financeira', 'Contrapartida financeira', v.get('contrapartida_financeira', '')) }}
+      {{ campo_moeda('faturado_maxpar', 'A faturar para MaxPar', v.get('faturado_maxpar', '')) }}
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo" id="fotos">
+    <legend>Fotos do veículo</legend>
+    <div class="campos">
+      <div class="campo campo-inteiro">
+        <label for="f-fotos">{{ 'Adicionar fotos' if editando else 'Fotos' }}</label>
+        <input id="f-fotos" type="file" name="fotos" accept="image/*" multiple data-contador="contador-fotos">
+        <p class="ajuda" id="contador-fotos" aria-live="polite"></p>
+      </div>
+    </div>
+    {% if editando and os.fotos %}
+    <div class="galeria" style="margin-top:16px">
+      {% for foto in os.fotos %}
+      <figure>
+        <a href="{{ url_for('ordens.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('ordens.foto', id=foto.id) }}" alt="Foto {{ loop.index }} da OS {{ os.numero_os }}" loading="lazy"></a>
+        <figcaption>
+          <span class="muted">Foto {{ loop.index }}</span>
+          {% if perfil_logado == 'admin' %}
+          <button class="btn btn-sm btn-perigo" type="submit" form="excluir-foto-{{ foto.id }}">Excluir</button>
+          {% endif %}
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </fieldset>
+
+  <div class="form-barra">
+    <button class="btn btn-primario" type="submit">{{ icone('check') }}{{ 'Salvar alterações' if editando else 'Criar OS' }}</button>
+    <a class="btn" href="{{ url_for('ordens.lista') }}">Cancelar</a>
+    {% if editando and perfil_logado == 'admin' %}
+    <button class="btn btn-perigo separar" type="submit" form="excluir-os">{{ icone('lixo') }}Excluir OS</button>
+    {% endif %}
+  </div>
+</form>
+
+{# Formularios separados (um form nao pode ficar dentro de outro) #}
+{% if editando and perfil_logado == 'admin' %}
+<form id="excluir-os" method="post" action="{{ url_for('ordens.excluir', id=os.id) }}" data-confirmar="Excluir a OS #{{ os.numero_os }}? As fotos dela também serão apagadas.">{{ csrf() }}</form>
+{% for foto in os.fotos %}
+<form id="excluir-foto-{{ foto.id }}" method="post" action="{{ url_for('ordens.excluir_foto', id=foto.id) }}" data-confirmar="Excluir esta foto?">{{ csrf() }}</form>
+{% endfor %}
+{% endif %}
+{% endblock %}

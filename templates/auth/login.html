@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar | {{ nome_oficina }}</title>
+  <meta name="theme-color" content="#1f2428">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<div class="login-pagina">
+  <section class="login-lado">
+    <div>
+      <img src="{{ url_for('static', filename='img/logo-ponto-pneu-256.png') }}" alt="Logo Ponto do Pneu Auto Center">
+      <h1>Ponto do Pneu<span>Lataria e Pintura</span></h1>
+      <div class="etapas-login" aria-hidden="true">
+        {% for etapa in status_flow %}<i class="etapa-{{ etapa|lower }}"></i>{% endfor %}
+      </div>
+    </div>
+    <p>Ordens de serviço, estoque, fotos e financeiro da oficina.</p>
+  </section>
+
+  <section class="login-form-area">
+    <div class="login-caixa">
+      <h2>Entrar no sistema</h2>
+      <p>Use o login e a senha que o administrador criou para você.</p>
+      {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensagem in mensagens %}
+          <div class="aviso aviso-{{ categoria }}" role="{{ 'alert' if categoria == 'danger' else 'status' }}">{{ mensagem }}</div>
+        {% endfor %}
+      {% endwith %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="campo">
+          <label for="username">Usuário</label>
+          <input id="username" type="text" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" required {% if not username %}autofocus{% endif %}>
+        </div>
+        <div class="campo">
+          <label for="password">Senha</label>
+          <input id="password" type="password" name="password" autocomplete="current-password" required {% if username %}autofocus{% endif %}>
+        </div>
+        <button class="btn btn-escuro btn-bloco" type="submit">Entrar</button>
+      </form>
+    </div>
+  </section>
+</div>
+</body>
+</html>

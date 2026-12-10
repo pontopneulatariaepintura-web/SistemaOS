@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, botao_post with context %}
+{% block title %}Para-brisas em estoque{% endblock %}
+{% block content %}
+<div class="cabecalho">
+  <div>
+    <h1>Para-brisas em estoque</h1>
+    <p class="resumo">{{ total_unidades|numero }} {{ 'unidade' if total_unidades == 1 else 'unidades' }}, valor estimado de {{ valor_total|brl }}</p>
+  </div>
+  <div class="acoes">
+    <a class="btn btn-primario" href="{{ url_for('para_brisas.novo') }}">{{ icone('mais') }}Adicionar para-brisa</a>
+  </div>
+</div>
+
+<div class="tabela-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Veículo</th><th>Anos</th><th>Lado</th><th>Código</th><th>Fornecedor</th><th>Local</th>
+        <th class="num">Qtd.</th><th class="num">Mín.</th><th class="num">Valor un.</th><th class="num">Total</th><th>Situação</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in itens %}
+      <tr>
+        <td><b>{{ item.veiculo }}</b>{% if item.modelo %}<br><span class="muted">{{ item.modelo }}</span>{% endif %}</td>
+        <td>{{ item.anos }}</td>
+        <td>{{ item.lado or '-' }}</td>
+        <td>{{ item.codigo or '-' }}</td>
+        <td>{{ item.fornecedor or '-' }}</td>
+        <td>{{ item.localizacao or '-' }}</td>
+        <td class="num"><b>{{ item.quantidade or 0 }}</b></td>
+        <td class="num">{{ item.estoque_minimo or 0 }}</td>
+        <td class="num">{{ item.valor_unitario|brl }}</td>
+        <td class="num">{{ item.valor_total|brl }}</td>
+        <td>{% if item.estoque_baixo %}<span class="selo selo-baixo">Baixo</span>{% else %}<span class="selo selo-ok">OK</span>{% endif %}</td>
+        <td class="acoes-cel">
+          <a class="btn btn-sm" href="{{ url_for('para_brisas.editar', id=item.id) }}">Editar</a>
+          {% if perfil_logado == 'admin' %}
+          {{ botao_post(url_for('para_brisas.excluir', id=item.id), 'Excluir', 'btn btn-sm btn-perigo', confirmar='Excluir o para-brisa ' ~ item.descricao ~ '?') }}
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr class="tabela-vazia"><td colspan="12">Nenhum para-brisa cadastrado. <a href="{{ url_for('para_brisas.novo') }}">Adicionar o primeiro</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

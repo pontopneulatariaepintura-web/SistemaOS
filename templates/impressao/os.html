@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OS #{{ os.numero_os }} | Imprimir</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/impressao.css') }}">
+</head>
+<body>
+  <div class="barra">
+    <button class="btn btn-primario" type="button" onclick="window.print()">Imprimir</button>
+    <a class="btn" href="{{ url_for('ordens.editar', id=os.id) }}">Voltar para a OS</a>
+  </div>
+
+  <main class="folha">
+    <header class="doc-topo">
+      <img src="{{ url_for('static', filename='img/logo-ponto-pneu-256.png') }}" alt="Logo Ponto do Pneu">
+      <div>
+        <div class="doc-oficina">Ponto do Pneu Auto Center</div>
+        <p class="doc-sub">Lataria e Pintura</p>
+      </div>
+      <div class="doc-numero">
+        <span>Ordem de serviço</span>
+        <strong>#{{ os.numero_os }}</strong>
+        <span class="etapa">{{ os.status_label }}</span>
+      </div>
+    </header>
+
+    <section class="secao">
+      <h2>Cliente e veículo</h2>
+      <div class="campos">
+        <div><span class="rotulo">Placa</span>{% if os.placa %}<span class="placa"><span>{{ os.placa }}</span></span>{% else %}<span class="valor">-</span>{% endif %}</div>
+        <div><span class="rotulo">Carro / modelo</span><span class="valor">{{ os.carro_modelo or '-' }}</span></div>
+        <div><span class="rotulo">Cliente</span><span class="valor">{{ os.cliente or '-' }}</span></div>
+        <div><span class="rotulo">Seguradora</span><span class="valor">{{ os.seguradora or '-' }}</span></div>
+        <div><span class="rotulo">Veículo de terceiro</span><span class="valor">{{ 'Sim' if os.veiculo_terceiro else 'Não' }}</span></div>
+        <div><span class="rotulo">Tipo de operação</span><span class="valor">{{ os.tipo_operacao or '-' }}</span></div>
+        <div><span class="rotulo">Tipo de reparo</span><span class="valor">{{ os.tipo_reparo or '-' }}</span></div>
+        <div style="grid-column: 2 / -1"><span class="rotulo">Descrição do serviço</span><span class="valor">{{ os.descricao_servico or '-' }}</span></div>
+      </div>
+    </section>
+
+    <section class="secao">
+      <h2>Prazos</h2>
+      <div class="campos">
+        <div><span class="rotulo">Entrada</span><span class="valor">{{ os.data_entrada|data }}</span></div>
+        <div><span class="rotulo">Vistoria</span><span class="valor">{{ os.data_vistoria|data }}</span></div>
+        <div><span class="rotulo">Liberação da vistoria</span><span class="valor">{{ os.data_liberacao_vistoria|data }}</span></div>
+        <div><span class="rotulo">Início do reparo</span><span class="valor">{{ os.data_inicio_reparo|data }}</span></div>
+        <div><span class="rotulo">Previsão de entrega</span><span class="valor">{{ os.previsao_entrega|data }}</span></div>
+        <div><span class="rotulo">Pagamento</span><span class="valor">{{ os.data_pagamento|data }}</span></div>
+      </div>
+    </section>
+
+    <section class="secao">
+      <h2>Valores</h2>
+      <div class="valores">
+        <div><span class="rotulo">Peças</span><strong>{{ os.valor_pecas|brl }}</strong></div>
+        <div><span class="rotulo">Mão de obra</span><strong>{{ os.valor_mao_obra|brl }}</strong></div>
+        <div><span class="rotulo">Custo de peças</span><strong>{{ os.custo_pecas|brl }}</strong></div>
+        <div><span class="rotulo">Orçamento</span><strong>{{ os.orcamento|brl }}</strong></div>
+        <div><span class="rotulo">Franquia</span><strong>{{ os.franquia|brl }}</strong></div>
+        <div><span class="rotulo">Contrapartida financeira</span><strong>{{ os.contrapartida_financeira|brl }}</strong></div>
+        <div><span class="rotulo">A faturar para MaxPar</span><strong>{{ os.faturado_maxpar|brl }}</strong></div>
+        <div class="total"><span class="rotulo">Valor da OS</span><strong>{{ os.valor_total|brl }}</strong></div>
+      </div>
+    </section>
+
+    {% if os.fotos %}
+    <section class="secao">
+      <h2>Fotos do veículo</h2>
+      <div class="fotos">
+        {% for foto in os.fotos %}<img src="{{ url_for('ordens.foto', id=foto.id) }}" alt="Foto {{ loop.index }} da OS {{ os.numero_os }}">{% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="assinaturas">
+      <div>Assinatura do cliente</div>
+      <div>Responsável pela oficina</div>
+    </section>
+  </main>
+</body>
+</html>

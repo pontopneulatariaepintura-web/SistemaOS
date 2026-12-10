@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, csrf, campo_moeda with context %}
+{% set editando = item is not none and item.id is not none %}
+{% block title %}{{ 'Editar para-brisa' if editando else 'Novo para-brisa' }}{% endblock %}
+{% block content %}
+<a class="voltar" href="{{ url_for('para_brisas.index') }}">{{ icone('voltar') }}Para-brisas em estoque</a>
+<div class="cabecalho">
+  <div><h1>{{ item.descricao if editando else 'Novo para-brisa' }}</h1></div>
+</div>
+
+<form method="post" class="form-layout">
+  {{ csrf() }}
+  <fieldset class="grupo">
+    <legend>Veículo</legend>
+    <div class="campos">
+      <div class="campo">
+        <label for="f-veiculo">Veículo<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <input id="f-veiculo" type="text" name="veiculo" value="{{ item.veiculo if item else '' }}" required placeholder="Ex.: Fiat Argo">
+      </div>
+      <div class="campo">
+        <label for="f-modelo">Modelo / versão</label>
+        <input id="f-modelo" type="text" name="modelo" value="{{ (item.modelo or '') if item else '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-ano_inicial">Ano inicial</label>
+        <input id="f-ano_inicial" type="number" min="1900" max="2100" inputmode="numeric" name="ano_inicial" value="{{ item.ano_inicial if item and item.ano_inicial else '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-ano_final">Ano final</label>
+        <input id="f-ano_final" type="number" min="1900" max="2100" inputmode="numeric" name="ano_final" value="{{ item.ano_final if item and item.ano_final else '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-lado">Lado / tipo</label>
+        <select id="f-lado" name="lado">
+          {% set lado_atual = (item.lado if item else None) or 'Dianteiro' %}
+          {% for lado in lados %}<option value="{{ lado }}" {% if lado_atual == lado %}selected{% endif %}>{{ lado }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Estoque</legend>
+    <div class="campos campos-3">
+      <div class="campo">
+        <label for="f-codigo">Código</label>
+        <input id="f-codigo" type="text" name="codigo" value="{{ (item.codigo or '') if item else '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-fornecedor">Fornecedor</label>
+        <input id="f-fornecedor" type="text" name="fornecedor" value="{{ (item.fornecedor or '') if item else '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-localizacao">Localização</label>
+        <input id="f-localizacao" type="text" name="localizacao" value="{{ (item.localizacao or '') if item else '' }}" placeholder="Ex.: Prateleira B2">
+      </div>
+      <div class="campo">
+        <label for="f-quantidade">Quantidade</label>
+        <input id="f-quantidade" type="number" min="0" inputmode="numeric" name="quantidade" value="{{ (item.quantidade or 0) if item else 0 }}">
+      </div>
+      <div class="campo">
+        <label for="f-estoque_minimo">Estoque mínimo</label>
+        <input id="f-estoque_minimo" type="number" min="0" inputmode="numeric" name="estoque_minimo" value="{{ (item.estoque_minimo or 0) if item else 0 }}">
+      </div>
+      {{ campo_moeda('valor_unitario', 'Valor unitário', (item.valor_unitario or 0) if item else 0) }}
+    </div>
+  </fieldset>
+
+  <div class="form-barra">
+    <button class="btn btn-primario" type="submit">{{ icone('check') }}{{ 'Salvar alterações' if editando else 'Adicionar ao estoque' }}</button>
+    <a class="btn" href="{{ url_for('para_brisas.index') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,7 +1,10 @@
-﻿venv/
+venv/
 __pycache__/
 *.pyc
 instance/
 *.db
 .env
 .DS_Store
+host_local.log
+backup_versao_antiga/
+nova_versao/

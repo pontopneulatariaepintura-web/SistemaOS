@@ -1,0 +1,70 @@
+{# Pecas reutilizadas em varias telas #}
+
+{% macro icone(nome) -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if nome == 'painel' -%}<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 9h8V3h-8z"/>
+{%- elif nome == 'mais' -%}<path d="M12 5v14M5 12h14"/>
+{%- elif nome == 'os' -%}<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M9 12h6M9 16h4"/>
+{%- elif nome == 'check' -%}<path d="M20 6 9 17l-5-5"/>
+{%- elif nome == 'dinheiro' -%}<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>
+{%- elif nome == 'peca' -%}<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>
+{%- elif nome == 'parabrisa' -%}<path d="M3 16c1-6 4.5-9 9-9s8 3 9 9c-6-1.5-12-1.5-18 0z"/><path d="M8 13.5l3-3"/>
+{%- elif nome == 'usuarios' -%}<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>
+{%- elif nome == 'menu' -%}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif nome == 'seta' -%}<path d="M5 12h14M13 6l6 6-6 6"/>
+{%- elif nome == 'voltar' -%}<path d="M19 12H5M11 6l-6 6 6 6"/>
+{%- elif nome == 'imprimir' -%}<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/>
+{%- elif nome == 'editar' -%}<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>
+{%- elif nome == 'lixo' -%}<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>
+{%- elif nome == 'busca' -%}<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>
+{%- elif nome == 'barras' -%}<path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14"/>
+{%- elif nome == 'etiqueta' -%}<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>
+{%- elif nome == 'excel' -%}<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 12l4 5M13 12l-4 5"/>
+{%- elif nome == 'doc' -%}<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>
+{%- elif nome == 'foto' -%}<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/>
+{%- elif nome == 'upload' -%}<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+{%- elif nome == 'cadeado' -%}<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro placa(texto, grande=False) -%}
+{%- if texto -%}<span class="placa{% if grande %} placa-g{% endif %}" title="Placa"><span>{{ texto }}</span></span>{%- else -%}<span class="muted">Sem placa</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro status(codigo) -%}
+<span class="status etapa-{{ (codigo or 'CRIADA')|lower }}">{{ status_labels.get(codigo, codigo or '-') }}</span>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+
+{# Botao que envia um POST (exclusoes e mudancas de etapa nunca usam link simples) #}
+{% macro botao_post(url, texto, classe='btn btn-sm', confirmar=None, icone_nome=None, extra=None) -%}
+<form method="post" action="{{ url }}"{% if confirmar %} data-confirmar="{{ confirmar }}"{% endif %}>
+  {{ csrf() }}
+  {% if extra %}{% for nome, valor in extra.items() %}<input type="hidden" name="{{ nome }}" value="{{ valor }}">{% endfor %}{% endif %}
+  <button type="submit" class="{{ classe }}">{% if icone_nome %}{{ icone(icone_nome) }}{% endif %}{{ texto }}</button>
+</form>
+{%- endmacro %}
+
+{% macro trilho(os) -%}
+{% set atual = os.etapa_indice %}
+<div class="etapa-{{ (os.status or 'CRIADA')|lower }}">
+  <div class="trilho" role="img" aria-label="Etapa {{ atual + 1 }} de {{ status_flow|length }}: {{ os.status_label }}">
+    {% for etapa in status_flow %}<span class="{% if loop.index0 <= atual %}feito{% endif %}"></span>{% endfor %}
+  </div>
+  <div class="trilho-legenda" aria-hidden="true">
+    {% for etapa in status_flow %}<span class="{% if loop.index0 == atual %}atual{% endif %}">{{ status_labels[etapa] }}</span>{% endfor %}
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro campo_moeda(nome, rotulo, valor, obrigatorio=False, ajuda=None) -%}
+<div class="campo">
+  <label for="f-{{ nome }}">{{ rotulo }}{% if obrigatorio %}<span class="obrigatorio" aria-hidden="true">*</span>{% endif %}</label>
+  <div class="campo-moeda">
+    <input id="f-{{ nome }}" type="number" step="0.01" min="0" inputmode="decimal" name="{{ nome }}" value="{{ valor }}"{% if obrigatorio %} required{% endif %}>
+  </div>
+  {% if ajuda %}<p class="ajuda">{{ ajuda }}</p>{% endif %}
+</div>
+{%- endmacro %}

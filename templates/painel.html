@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, placa with context %}
+{% block title %}Painel{% endblock %}
+{% block content %}
+<div class="cabecalho">
+  <div>
+    <h1>Painel da oficina</h1>
+    <p class="resumo">{{ em_andamento }} {{ 'carro' if em_andamento == 1 else 'carros' }} em andamento agora.</p>
+  </div>
+  <div class="acoes">
+    <a class="btn btn-primario" href="{{ url_for('ordens.nova') }}">{{ icone('mais') }}Nova OS</a>
+  </div>
+</div>
+
+<nav class="esteira" aria-label="OS por etapa">
+  {% for etapa in status_flow %}
+  {% set qtd = por_status[etapa] %}
+  <a class="esteira-etapa etapa-{{ etapa|lower }}{% if not qtd %} vazia{% endif %}"
+     href="{{ url_for('ordens.finalizadas') if etapa == 'FINALIZADA' else url_for('ordens.lista', status=etapa) }}">
+    <span class="esteira-nome">{{ status_labels[etapa] }}</span>
+    <span class="esteira-qtd">{{ qtd }}</span>
+  </a>
+  {% endfor %}
+</nav>
+
+{% if prazo_alertas %}
+<section class="painel">
+  <div class="painel-titulo">
+    <h2>Prazos para os próximos dias</h2>
+    <span class="muted">{{ prazo_alertas|length }} {{ 'aviso' if prazo_alertas|length == 1 else 'avisos' }}</span>
+  </div>
+  <div class="prazos">
+    {% for alerta in prazo_alertas %}
+    <a class="prazo prazo-{{ alerta.classe }}" href="{{ url_for('ordens.editar', id=alerta.os.id) }}">
+      <div class="prazo-data"><strong>{{ alerta.prazo.strftime('%d') }}</strong><span>{{ alerta.prazo.strftime('%m/%Y') }}</span></div>
+      <div class="prazo-info">
+        <b>{{ alerta.tipo }}</b> da OS #{{ alerta.os.numero_os }} {{ placa(alerta.os.placa) }}
+        <small>{{ alerta.os.cliente or 'Cliente não informado' }}{% if alerta.os.carro_modelo %}, {{ alerta.os.carro_modelo }}{% endif %}. Etapa atual: {{ alerta.os.status_label|lower }}</small>
+      </div>
+      <span class="prazo-situacao">{{ alerta.situacao|capitalize }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="grade-3">
+  <section class="painel">
+    <div class="painel-titulo"><h2>Financeiro em aberto</h2></div>
+    <div class="cifra">{{ financeiro_aberto|brl }}</div>
+    <p class="cifra-legenda">em {{ os_em_aberto }} OS desde o último fechamento</p>
+    <div class="acoes"><a class="btn" href="{{ url_for('financeiro.index') }}">Abrir financeiro</a></div>
+  </section>
+
+  <section class="painel">
+    <div class="painel-titulo"><h2>Peças em estoque</h2></div>
+    <div class="cifra">{{ valor_estoque|brl }}</div>
+    <p class="cifra-legenda">valor estimado em estoque</p>
+    <ul class="linhas-resumo">
+      <li><span>Tipos de peça cadastrados</span><strong>{{ total_itens_estoque|numero }}</strong></li>
+      <li class="{% if estoque_baixo %}alerta{% endif %}"><span>Com estoque baixo</span><strong>{{ estoque_baixo }}</strong></li>
+    </ul>
+    <div class="acoes"><a class="btn" href="{{ url_for('estoque.index') }}">Abrir peças</a></div>
+  </section>
+
+  <section class="painel">
+    <div class="painel-titulo"><h2>Para-brisas</h2></div>
+    <div class="cifra">{{ total_para_brisas|numero }}</div>
+    <p class="cifra-legenda">modelos cadastrados</p>
+    <ul class="linhas-resumo">
+      <li class="{% if para_brisas_baixo %}alerta{% endif %}"><span>Com estoque baixo</span><strong>{{ para_brisas_baixo }}</strong></li>
+    </ul>
+    <div class="acoes"><a class="btn" href="{{ url_for('para_brisas.index') }}">Abrir para-brisas</a></div>
+  </section>
+</div>
+{% endblock %}

@@ -1,6 +1,19 @@
+"""Tabelas do banco. Os nomes de tabela e colunas sao os mesmos da versao anterior,
+entao o banco atual (SQLite local ou Postgres do Render) continua funcionando."""
+
 from datetime import datetime
 
 from extensions import db
+from oficina.constantes import STATUS_FLOW, STATUS_LABELS
+
+
+def calcular_valor_os(valor_os, valor_negociado, valor_pecas, valor_mao_obra):
+    """Valor da OS: usa o valor informado; se nao houver, o negociado; senao pecas + mao de obra."""
+    if (valor_os or 0) > 0:
+        return valor_os
+    if (valor_negociado or 0) > 0:
+        return valor_negociado
+    return (valor_pecas or 0) + (valor_mao_obra or 0)
 
 
 class User(db.Model):
@@ -9,6 +22,10 @@ class User(db.Model):
     password = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), default="user", nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    @property
+    def is_admin(self):
+        return self.role == "admin"
 
 
 class OS(db.Model):
@@ -43,6 +60,34 @@ class OS(db.Model):
     data_criacao = db.Column(db.DateTime, default=datetime.utcnow)
     ultima_atualizacao = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     fechamento_id = db.Column(db.Integer, db.ForeignKey("fechamento_financeiro.id"))
+
+    @property
+    def valor_total(self):
+        return calcular_valor_os(self.valor_os, self.valor_negociado, self.valor_pecas, self.valor_mao_obra)
+
+    @property
+    def is_maxpar(self):
+        return "maxpar" in (self.seguradora or "").lower().replace(" ", "")
+
+    @property
+    def valor_faturado_maxpar(self):
+        """So conta como faturado MaxPar se a seguradora for MaxPar."""
+        return (self.faturado_maxpar or 0) if self.is_maxpar else 0
+
+    @property
+    def status_label(self):
+        return STATUS_LABELS.get(self.status, self.status or "-")
+
+    @property
+    def etapa_indice(self):
+        return STATUS_FLOW.index(self.status) if self.status in STATUS_FLOW else 0
+
+    @property
+    def proxima_etapa(self):
+        indice = self.etapa_indice
+        if self.status in STATUS_FLOW and indice < len(STATUS_FLOW) - 1:
+            return STATUS_FLOW[indice + 1]
+        return None
 
 
 class FechamentoFinanceiro(db.Model):
@@ -83,7 +128,18 @@ class FechamentoFinanceiroItem(db.Model):
     faturado_maxpar = db.Column(db.Float, default=0)
     valor_os = db.Column(db.Float, default=0)
 
-    fechamento = db.relationship("FechamentoFinanceiro", backref=db.backref("itens", lazy=True, cascade="all, delete-orphan"))
+    fechamento = db.relationship(
+        "FechamentoFinanceiro",
+        backref=db.backref("itens", lazy=True, cascade="all, delete-orphan"),
+    )
+
+    @property
+    def valor_total(self):
+        return calcular_valor_os(self.valor_os, self.valor_negociado, self.valor_pecas, self.valor_mao_obra)
+
+    @property
+    def status_label(self):
+        return STATUS_LABELS.get(self.status, self.status or "-")
 
 
 class OSFoto(db.Model):
@@ -91,10 +147,15 @@ class OSFoto(db.Model):
     os_id = db.Column(db.Integer, db.ForeignKey("os.id"), nullable=False)
     filename = db.Column(db.String(255))
     content_type = db.Column(db.String(80), default="image/jpeg")
-    data = db.Column(db.LargeBinary, nullable=False)
+    # "deferred": a imagem so e carregada do banco quando for exibida,
+    # e nao toda vez que a lista de OS e aberta.
+    data = db.deferred(db.Column(db.LargeBinary, nullable=False))
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
 
-    os = db.relationship("OS", backref=db.backref("fotos", lazy=True, cascade="all, delete-orphan"))
+    os = db.relationship(
+        "OS",
+        backref=db.backref("fotos", lazy=True, cascade="all, delete-orphan", order_by="OSFoto.id"),
+    )
 
 
 class EstoquePeca(db.Model):
@@ -106,8 +167,14 @@ class EstoquePeca(db.Model):
     estoque_minimo = db.Column(db.Integer, default=0)
     valor_unitario = db.Column(db.Float, default=0)
     localizacao = db.Column(db.String(120))
+    condicao = db.Column(db.String(30))
+    originalidade = db.Column(db.String(30))
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
     atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def condicao_exibicao(self):
+        return self.condicao or "Original"
 
     @property
     def valor_total(self):
@@ -117,6 +184,19 @@ class EstoquePeca(db.Model):
     def estoque_baixo(self):
         return (self.quantidade or 0) <= (self.estoque_minimo or 0)
 
+
+class EstoquePecaFoto(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    peca_id = db.Column(db.Integer, db.ForeignKey("estoque_peca.id"), nullable=False)
+    filename = db.Column(db.String(255))
+    content_type = db.Column(db.String(80), default="image/jpeg")
+    data = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+
+    peca = db.relationship(
+        "EstoquePeca",
+        backref=db.backref("fotos", lazy=True, cascade="all, delete-orphan", order_by="EstoquePecaFoto.id"),
+    )
 
 
 class EstoqueParaBrisa(db.Model):
@@ -136,16 +216,22 @@ class EstoqueParaBrisa(db.Model):
     atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     @property
+    def anos(self):
+        if self.ano_inicial and self.ano_final:
+            return f"{self.ano_inicial} a {self.ano_final}"
+        if self.ano_inicial:
+            return f"a partir de {self.ano_inicial}"
+        if self.ano_final:
+            return f"até {self.ano_final}"
+        return "-"
+
+    @property
     def descricao(self):
         partes = [self.veiculo]
         if self.modelo:
             partes.append(self.modelo)
-        if self.ano_inicial and self.ano_final:
-            partes.append(f"{self.ano_inicial}/{self.ano_final}")
-        elif self.ano_inicial:
-            partes.append(f"a partir de {self.ano_inicial}")
-        elif self.ano_final:
-            partes.append(f"ate {self.ano_final}")
+        if self.anos != "-":
+            partes.append(self.anos)
         return " - ".join(partes)
 
     @property

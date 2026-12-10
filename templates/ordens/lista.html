@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, placa, status, trilho, botao_post with context %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="cabecalho">
+  <div>
+    <h1>{{ titulo }}</h1>
+    <p class="resumo">{{ os_list|length }} {{ 'ordem de serviço' if os_list|length == 1 else 'ordens de serviço' }}{% if busca %} encontradas para “{{ busca }}”{% endif %}</p>
+  </div>
+  <div class="acoes">
+    <a class="btn btn-primario" href="{{ url_for('ordens.nova') }}">{{ icone('mais') }}Nova OS</a>
+  </div>
+</div>
+
+<div class="barra-filtros">
+  <nav class="abas" aria-label="Filtrar por etapa">
+    <a class="aba {% if not status_atual %}ativa{% endif %}" href="{{ url_for('ordens.lista') }}">Em andamento</a>
+    {% for etapa in status_flow %}
+      {% set url = url_for('ordens.finalizadas') if etapa == 'FINALIZADA' else url_for('ordens.lista', status=etapa) %}
+      <a class="aba etapa-{{ etapa|lower }} {% if status_atual == etapa %}ativa{% endif %}" href="{{ url }}"><i></i>{{ status_labels[etapa] }}</a>
+    {% endfor %}
+  </nav>
+  <form class="busca" method="get" role="search">
+    {% if status_atual and status_atual != 'FINALIZADA' %}<input type="hidden" name="status" value="{{ status_atual }}">{% endif %}
+    <label class="sr-only" for="busca-os">Pesquisar OS</label>
+    <input id="busca-os" type="search" name="q" value="{{ busca }}" placeholder="Nº da OS, placa ou cliente">
+    <button class="btn" type="submit">{{ icone('busca') }}<span class="sr-only">Pesquisar</span></button>
+  </form>
+</div>
+
+<div class="lista-os">
+{% for os in os_list %}
+  <article class="os-card">
+    <header class="os-topo">
+      <h2 class="os-numero"><small>OS</small>#{{ os.numero_os }}</h2>
+      {{ placa(os.placa) }}
+      {% if os.carro_modelo %}<span class="os-veiculo">{{ os.carro_modelo }}</span>{% endif %}
+      {{ status(os.status) }}
+    </header>
+    <div class="os-trilho">{{ trilho(os) }}</div>
+
+    <div class="os-corpo">
+      <section class="os-bloco">
+        <h3>Cliente e serviço</h3>
+        <dl class="dados">
+          <dt>Cliente</dt><dd>{{ os.cliente or '-' }}</dd>
+          <dt>Seguradora</dt><dd>{{ os.seguradora or '-' }}</dd>
+          <dt>Reparo</dt><dd>{{ os.tipo_reparo or '-' }}</dd>
+          <dt>Operação</dt><dd>{{ os.tipo_operacao or '-' }}</dd>
+          <dt>Veículo de terceiro</dt><dd>{{ 'Sim' if os.veiculo_terceiro else 'Não' }}</dd>
+        </dl>
+      </section>
+      <section class="os-bloco">
+        <h3>Prazos</h3>
+        <dl class="dados">
+          <dt>Entrada</dt><dd class="num">{{ os.data_entrada|data }}</dd>
+          <dt>Vistoria</dt><dd class="num">{{ os.data_vistoria|data }}</dd>
+          <dt>Liberação</dt><dd class="num">{{ os.data_liberacao_vistoria|data }}</dd>
+          <dt>Início do reparo</dt><dd class="num">{{ os.data_inicio_reparo|data }}</dd>
+          <dt>Previsão de entrega</dt><dd class="num">{{ os.previsao_entrega|data }}</dd>
+          <dt>Pagamento</dt><dd class="num">{{ os.data_pagamento|data }}</dd>
+        </dl>
+      </section>
+      <section class="os-bloco">
+        <h3>Valores</h3>
+        <dl class="dados">
+          <dt>Peças</dt><dd class="num">{{ os.valor_pecas|brl }}</dd>
+          <dt>Mão de obra</dt><dd class="num">{{ os.valor_mao_obra|brl }}</dd>
+          <dt>Custo de peças</dt><dd class="num">{{ os.custo_pecas|brl }}</dd>
+          <dt>Orçamento</dt><dd class="num">{{ os.orcamento|brl }}</dd>
+          <dt>Franquia</dt><dd class="num">{{ os.franquia|brl }}</dd>
+          <dt>A faturar MaxPar</dt><dd class="num">{{ os.faturado_maxpar|brl }}</dd>
+          <dt class="destaque">Valor da OS</dt><dd class="num destaque">{{ os.valor_total|brl }}</dd>
+        </dl>
+      </section>
+    </div>
+
+    {% if os.descricao_servico %}<p class="os-descricao"><b>Descrição:</b> {{ os.descricao_servico }}</p>{% endif %}
+
+    {% if os.fotos %}
+    <div class="miniaturas">
+      {% for foto in os.fotos[:6] %}<a href="{{ url_for('ordens.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('ordens.foto', id=foto.id) }}" alt="Foto {{ loop.index }} da OS {{ os.numero_os }}" loading="lazy"></a>{% endfor %}
+      {% if os.fotos|length > 6 %}<a class="btn btn-sm btn-texto" href="{{ url_for('ordens.editar', id=os.id) }}#fotos">+{{ os.fotos|length - 6 }} fotos</a>{% endif %}
+    </div>
+    {% endif %}
+
+    <footer class="os-rodape">
+      {% if os.proxima_etapa %}
+        {{ botao_post(url_for('ordens.avancar', id=os.id), 'Avançar para ' ~ status_labels[os.proxima_etapa]|lower, 'btn btn-sm btn-escuro', icone_nome='seta', extra={'voltar': request.full_path}) }}
+      {% endif %}
+      <a class="btn btn-sm" href="{{ url_for('ordens.editar', id=os.id) }}">{{ icone('editar') }}Editar</a>
+      <a class="btn btn-sm" href="{{ url_for('ordens.imprimir', id=os.id) }}" target="_blank" rel="noopener">{{ icone('imprimir') }}Imprimir</a>
+      {% if perfil_logado == 'admin' %}
+        {{ botao_post(url_for('ordens.excluir', id=os.id), 'Excluir', 'btn btn-sm btn-perigo', confirmar='Excluir a OS #' ~ os.numero_os ~ '? As fotos dela também serão apagadas.', icone_nome='lixo') }}
+      {% endif %}
+      <span class="autor">Criada por {{ os.criado_por or '-' }}{% if os.data_criacao %} em {{ os.data_criacao|data }}{% endif %}</span>
+    </footer>
+  </article>
+{% else %}
+  <div class="vazio">
+    <p>{{ empty_message }}</p>
+    <div class="acoes">
+      {% if busca %}<a class="btn" href="{{ request.path }}">Limpar pesquisa</a>{% endif %}
+      <a class="btn btn-primario" href="{{ url_for('ordens.nova') }}">{{ icone('mais') }}Nova OS</a>
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

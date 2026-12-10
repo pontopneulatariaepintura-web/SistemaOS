@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, csrf, campo_moeda with context %}
+{% set editando = peca.id is not none %}
+{% block title %}{{ 'Editar peça' if editando else 'Nova peça' }}{% endblock %}
+{% block content %}
+<a class="voltar" href="{{ url_for('estoque.index') }}">{{ icone('voltar') }}Peças em estoque</a>
+<div class="cabecalho">
+  <div>
+    <h1>{{ peca.nome if editando else 'Nova peça' }}</h1>
+    <p class="resumo">{% if editando %}Atualize a quantidade, o valor ou as fotos.{% else %}Com um código cadastrado, a etiqueta abre para impressão assim que você salvar.{% endif %}</p>
+  </div>
+  {% if editando and peca.codigo %}
+  <div class="acoes"><a class="btn" href="{{ url_for('estoque.etiqueta', id=peca.id) }}" target="_blank" rel="noopener">{{ icone('etiqueta') }}Imprimir etiqueta</a></div>
+  {% endif %}
+</div>
+
+<form method="post" enctype="multipart/form-data" class="form-layout">
+  {{ csrf() }}
+  <fieldset class="grupo">
+    <legend>Peça</legend>
+    <div class="campos">
+      <div class="campo">
+        <label for="f-nome">Nome da peça<span class="obrigatorio" aria-hidden="true">*</span></label>
+        <input id="f-nome" type="text" name="nome" value="{{ peca.nome or '' }}" required>
+      </div>
+      <div class="campo">
+        <label for="f-codigo">Código de barras</label>
+        <input id="f-codigo" type="text" name="codigo" value="{{ peca.codigo or '' }}" autocomplete="off">
+      </div>
+      <div class="campo">
+        <label for="f-fornecedor">Marca</label>
+        <input id="f-fornecedor" type="text" name="fornecedor" value="{{ peca.fornecedor or '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-condicao">Condição</label>
+        <select id="f-condicao" name="condicao">
+          {% for condicao in condicoes %}
+          <option value="{{ condicao }}" {% if peca.condicao_exibicao == condicao %}selected{% endif %}>{{ condicao }}</option>
+          {% endfor %}
+          {% if peca.condicao and peca.condicao not in condicoes %}<option value="{{ peca.condicao }}" selected>{{ peca.condicao }}</option>{% endif %}
+        </select>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Quantidade e valor</legend>
+    <div class="campos campos-3">
+      <div class="campo">
+        <label for="f-quantidade">Quantidade</label>
+        <input id="f-quantidade" type="number" min="0" inputmode="numeric" name="quantidade" value="{{ peca.quantidade or 0 }}">
+      </div>
+      <div class="campo">
+        <label for="f-estoque_minimo">Estoque mínimo</label>
+        <input id="f-estoque_minimo" type="number" min="0" inputmode="numeric" name="estoque_minimo" value="{{ peca.estoque_minimo or 0 }}">
+        <p class="ajuda">Abaixo ou igual a isso, a peça aparece como estoque baixo.</p>
+      </div>
+      {{ campo_moeda('valor_unitario', 'Valor unitário', peca.valor_unitario or 0) }}
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Fotos</legend>
+    <div class="campos">
+      <div class="campo campo-inteiro">
+        <label for="f-fotos">{{ 'Adicionar fotos' if editando else 'Fotos da peça' }}</label>
+        <input id="f-fotos" type="file" name="fotos" accept="image/*" multiple data-contador="contador-fotos">
+        <p class="ajuda" id="contador-fotos" aria-live="polite"></p>
+      </div>
+    </div>
+    {% if editando and peca.fotos %}
+    <div class="galeria" style="margin-top:16px">
+      {% for foto in peca.fotos %}
+      <figure>
+        <a href="{{ url_for('estoque.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('estoque.foto', id=foto.id) }}" alt="Foto {{ loop.index }} de {{ peca.nome }}" loading="lazy"></a>
+        <figcaption>
+          <span class="muted">Foto {{ loop.index }}</span>
+          {% if perfil_logado == 'admin' %}<button class="btn btn-sm btn-perigo" type="submit" form="excluir-foto-{{ foto.id }}">Excluir</button>{% endif %}
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </fieldset>
+
+  <div class="form-barra">
+    <button class="btn btn-primario" type="submit">{{ icone('check') }}{{ 'Salvar alterações' if editando else 'Adicionar ao estoque' }}</button>
+    <a class="btn" href="{{ url_for('estoque.index') }}">Cancelar</a>
+    {% if editando and perfil_logado == 'admin' %}
+    <button class="btn btn-perigo separar" type="submit" form="excluir-peca">{{ icone('lixo') }}Excluir peça</button>
+    {% endif %}
+  </div>
+</form>
+
+{% if editando and perfil_logado == 'admin' %}
+<form id="excluir-peca" method="post" action="{{ url_for('estoque.excluir', id=peca.id) }}" data-confirmar="Excluir a peça {{ peca.nome }} do estoque?">{{ csrf() }}</form>
+{% for foto in peca.fotos %}
+<form id="excluir-foto-{{ foto.id }}" method="post" action="{{ url_for('estoque.excluir_foto', id=foto.id) }}" data-confirmar="Excluir esta foto?">{{ csrf() }}</form>
+{% endfor %}
+{% endif %}
+{% endblock %}

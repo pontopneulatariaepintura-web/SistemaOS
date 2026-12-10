@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, csrf with context %}
+{% block title %}Alterar senha{% endblock %}
+{% block content %}
+<div class="cabecalho"><div><h1>Alterar senha</h1><p class="resumo">Usuário {{ usuario_logado }}</p></div></div>
+
+<form method="post" class="form-layout" style="max-width:720px">
+  {{ csrf() }}
+  <fieldset class="grupo">
+    <legend>Nova senha</legend>
+    <div class="campos">
+      <div class="campo campo-inteiro" style="max-width:340px">
+        <label for="f-atual">Senha atual</label>
+        <input id="f-atual" type="password" name="senha_atual" autocomplete="current-password" required>
+      </div>
+      <div class="campo">
+        <label for="f-nova">Nova senha</label>
+        <input id="f-nova" type="password" name="nova_senha" autocomplete="new-password" minlength="4" required>
+        <p class="ajuda">Pelo menos 4 caracteres.</p>
+      </div>
+      <div class="campo">
+        <label for="f-confirmar">Repita a nova senha</label>
+        <input id="f-confirmar" type="password" name="confirmar_senha" autocomplete="new-password" required>
+      </div>
+    </div>
+  </fieldset>
+  <div class="form-barra">
+    <button class="btn btn-primario" type="submit">{{ icone('cadeado') }}Salvar senha</button>
+    <a class="btn" href="{{ url_for('painel.dashboard') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

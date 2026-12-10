@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, botao_post, csrf with context %}
+{% block title %}Peças em estoque{% endblock %}
+{% block content %}
+<div class="cabecalho">
+  <div>
+    <h1>Peças em estoque</h1>
+    <p class="resumo">{{ total_pecas|numero }} {{ 'unidade' if total_pecas == 1 else 'unidades' }}, valor estimado de {{ valor_total|brl }}{% if codigo_lido %} (resultado da pesquisa){% endif %}</p>
+  </div>
+  <div class="acoes">
+    {% if perfil_logado == 'admin' %}<a class="btn" href="{{ url_for('estoque.importar') }}">{{ icone('upload') }}Importar CSV</a>{% endif %}
+    <a class="btn btn-primario" href="{{ url_for('estoque.nova') }}">{{ icone('mais') }}Adicionar peça</a>
+  </div>
+</div>
+
+<form class="leitor" method="get" action="{{ url_for('estoque.index') }}" data-leitor>
+  <div class="leitor-icone">{{ icone('barras') }}</div>
+  <div>
+    <label for="codigo">Pesquisar peça</label>
+    <p>Digite o nome ou o código, ou leia a etiqueta com a pistola. O campo fica pronto para leitura.</p>
+    <div class="leitor-linha">
+      <input id="codigo" name="codigo" type="search" value="{{ codigo_lido or '' }}" placeholder="Nome ou código de barras" autocomplete="off" autofocus>
+      <button class="btn btn-primario" type="submit">{{ icone('busca') }}Pesquisar</button>
+      {% if codigo_lido %}<a class="btn" href="{{ url_for('estoque.index') }}">Limpar</a>{% endif %}
+    </div>
+  </div>
+</form>
+
+{% if peca_encontrada %}
+<div class="achado" role="status">
+  <span><b>Peça encontrada pelo código {{ peca_encontrada.codigo }}:</b> {{ peca_encontrada.nome }}, {{ peca_encontrada.quantidade or 0 }} em estoque.</span>
+  <a class="btn btn-sm" href="{{ url_for('estoque.editar', id=peca_encontrada.id) }}">{{ icone('editar') }}Editar quantidade</a>
+</div>
+{% elif codigo_lido and not pecas %}
+<div class="achado nao" role="status">
+  <span><b>Nada encontrado para “{{ codigo_lido }}”.</b> Se é uma peça nova, cadastre com esse código.</span>
+  <a class="btn btn-sm btn-primario" href="{{ url_for('estoque.nova', codigo=codigo_lido) }}">{{ icone('mais') }}Cadastrar esta peça</a>
+</div>
+{% endif %}
+
+<div class="pecas">
+  {% for peca in pecas %}
+  <article class="peca {% if peca_encontrada and peca.id == peca_encontrada.id %}encontrada{% endif %}">
+    <div class="peca-foto">
+      {% if peca.fotos %}
+      <a href="{{ url_for('estoque.foto', id=peca.fotos[0].id) }}" target="_blank" rel="noopener"><img src="{{ url_for('estoque.foto', id=peca.fotos[0].id) }}" alt="Foto de {{ peca.nome }}" loading="lazy"></a>
+      {% else %}
+      <div class="peca-sem-foto" title="Sem foto">{{ icone('foto') }}</div>
+      {% endif %}
+    </div>
+    <div>
+      <h2 class="peca-nome">{{ peca.nome }}
+        {% if peca.estoque_baixo %}<span class="selo selo-baixo">Estoque baixo</span>{% endif %}
+      </h2>
+      <div class="peca-meta">
+        <span>Código <b>{{ peca.codigo or '-' }}</b></span>
+        <span>Marca <b>{{ peca.fornecedor or '-' }}</b></span>
+        <span>{{ peca.condicao_exibicao }}</span>
+        <span>Unitário <b>{{ peca.valor_unitario|brl }}</b></span>
+        <span>Total <b>{{ peca.valor_total|brl }}</b></span>
+        {% if peca.fotos|length > 1 %}<span>{{ peca.fotos|length }} fotos</span>{% endif %}
+      </div>
+    </div>
+    <div class="peca-qtd">
+      <strong>{{ peca.quantidade or 0 }}</strong>
+      <span>mínimo {{ peca.estoque_minimo or 0 }}</span>
+    </div>
+    <div class="peca-acoes">
+      <a class="btn btn-sm" href="{{ url_for('estoque.editar', id=peca.id) }}">{{ icone('editar') }}Editar</a>
+      {% if peca.codigo %}
+      <a class="btn btn-sm" href="{{ url_for('estoque.etiqueta', id=peca.id) }}" target="_blank" rel="noopener">{{ icone('etiqueta') }}Etiqueta</a>
+      {% endif %}
+      {% if perfil_logado == 'admin' %}
+      {{ botao_post(url_for('estoque.excluir', id=peca.id), 'Excluir', 'btn btn-sm btn-perigo', confirmar='Excluir a peça ' ~ peca.nome ~ ' do estoque?', icone_nome='lixo') }}
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+    {% if not codigo_lido %}
+    <div class="vazio">
+      <p>Nenhuma peça cadastrada ainda.</p>
+      <div class="acoes"><a class="btn btn-primario" href="{{ url_for('estoque.nova') }}">{{ icone('mais') }}Adicionar peça</a></div>
+    </div>
+    {% endif %}
+  {% endfor %}
+</div>
+
+{% if perfil_logado == 'admin' and pecas and not codigo_lido %}
+<div class="zona-perigo">
+  <div>
+    <strong>Zerar estoque</strong>
+    <p>Apaga todas as peças e fotos do estoque. Não dá para desfazer.</p>
+  </div>
+  <form method="post" action="{{ url_for('estoque.zerar') }}" data-confirmar="Tem certeza? Isso apaga TODAS as peças do estoque e as fotos delas. Não dá para desfazer.">
+    {{ csrf() }}
+    <button class="btn btn-perigo" type="submit">{{ icone('lixo') }}Zerar estoque</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

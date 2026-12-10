@@ -1,148 +1,76 @@
+{% from "partials/macros.html" import icone with context %}
+{% set secao = request.blueprint %}
+{% set rota = request.endpoint %}
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Ponto do Pneu Lataria e Pintura{% endblock %}</title>
-    <style>
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            font-family: Arial, Helvetica, sans-serif;
-            color: #111827;
-            background-color: #eef2f7;
-            background-image: linear-gradient(rgba(238,242,247,.88), rgba(238,242,247,.88)), url("{{ url_for('static', filename='logo-ponto-pneu.png') }}");
-            background-repeat: no-repeat;
-            background-position: center 160px;
-            background-size: min(760px, 72vw);
-            background-attachment: fixed;
-        }
-        .topo { background: #111827; color: white; padding: 14px 24px; box-shadow: 0 2px 10px rgba(0,0,0,.16); }
-        .topo-container { display: flex; justify-content: space-between; gap: 18px; align-items: center; flex-wrap: wrap; }
-        .brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-        .brand-logo { width: 48px; height: 48px; border-radius: 50%; background: white; object-fit: contain; padding: 3px; }
-        .marca { font-size: 22px; font-weight: bold; }
-        .menu a, .usuario a { color: white; text-decoration: none; margin-right: 14px; font-weight: bold; }
-        .menu a:hover, .usuario a:hover { color: #93c5fd; }
-        .usuario { font-size: 14px; color: #d1d5db; }
-        .container { max-width: 1180px; margin: 0 auto; padding: 24px; }
-        .panel { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.08); margin-bottom: 20px; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-        .card { background: white; border-radius: 10px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
-        .os-card { margin: 0 0 26px; border: 1px solid #dbe3ef; border-left: 8px solid #2563eb; padding: 0; overflow: hidden; box-shadow: 0 8px 22px rgba(15,23,42,.10); }
-        .os-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 20px; background: #f8fafc; border-bottom: 1px solid #e5e7eb; }
-        .os-card-header h2 { margin: 0; }
-        .os-card > p, .os-card > .photo-strip, .os-card > .actions { margin-left: 20px; margin-right: 20px; }
-        .os-card > p { padding-bottom: 10px; border-bottom: 1px dashed #e5e7eb; line-height: 1.45; }
-        .os-card > p:last-of-type { border-bottom: 0; }
-        .os-card > .actions { padding: 0 0 18px; }
-        .metric-card { color: inherit; text-decoration: none; transition: transform .18s, box-shadow .18s; }
-        .metric-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0,0,0,.12); }
-        .metric-total { border-left: 7px solid #2563eb; }
-        .metric-criadas { border-left: 7px solid #d97706; }
-        .metric-vistoria { border-left: 7px solid #0891b2; }
-        .metric-liberadas { border-left: 7px solid #7c3aed; }
-        .metric-reparo { border-left: 7px solid #ea580c; }
-        .metric-finalizadas { border-left: 7px solid #dc2626; background: #fff1f2; }
-        .metric-finalizadas .numero { color: #dc2626; }
-        .photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
-        .photo-item img { width: 100%; height: 160px; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb; display: block; margin-bottom: 8px; }
-        .photo-strip { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-        .photo-strip img { width: 96px; height: 72px; object-fit: cover; border-radius: 7px; border: 1px solid #e5e7eb; }
-        .prazo-alertas { border-left: 7px solid #dc2626; }
-        .prazo-lista { display: grid; gap: 10px; }
-        .prazo-item { display: flex; justify-content: space-between; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 8px; text-decoration: none; color: #111827; border: 1px solid #e5e7eb; background: #fff; }
-        .prazo-item:hover { box-shadow: 0 6px 16px rgba(0,0,0,.10); }
-        .prazo-item small { display: block; color: #6b7280; margin-top: 4px; }
-        .prazo-item span { font-weight: bold; white-space: nowrap; }
-        .prazo-danger { background: #fee2e2; border-color: #fecaca; }
-        .prazo-danger span { color: #991b1b; }
-        .prazo-warning { background: #fffbeb; border-color: #fde68a; }
-        .prazo-warning span { color: #92400e; }
-        .numero { font-size: 30px; font-weight: bold; margin-top: 8px; }
-        .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 9px 14px; border-radius: 7px; border: 0; text-decoration: none; color: white; font-weight: bold; cursor: pointer; }
-        .btn-primary { background: #2563eb; }
-        .btn-success { background: #16a34a; }
-        .btn-danger { background: #dc2626; }
-        .btn-muted { background: #6b7280; }
-        .btn-warning { background: #d97706; }
-        .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-        .danger-zone { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #fecaca; }
-        .barcode-form { margin: 14px 0; }
-        .barcode-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-        .barcode-row input { max-width: 420px; }
-        .scan-hint { margin: 6px 0 10px; color: #4b5563; }
-        .found-box { margin: 12px 0; padding: 12px; border-radius: 7px; background: #dcfce7; color: #14532d; }
-        .found-warning { background: #fef3c7; color: #92400e; }
-        .linha-encontrada { outline: 3px solid #22c55e; background: #f0fdf4; }
-        .pecas-lista { display: grid; gap: 18px; }
-        .peca-card { display: grid; grid-template-columns: 180px 1fr; gap: 18px; background: white; border: 1px solid #dbe3ef; border-left: 8px solid #2563eb; border-radius: 10px; padding: 16px; box-shadow: 0 8px 22px rgba(15,23,42,.10); }
-        .peca-foto img, .peca-sem-foto { width: 100%; height: 150px; border-radius: 8px; border: 1px solid #e5e7eb; object-fit: cover; background: #f8fafc; }
-        .peca-sem-foto { display: flex; align-items: center; justify-content: center; color: #6b7280; font-weight: bold; }
-        .peca-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
-        .peca-card-header h2 { margin: 0; }
-        .peca-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; }
-        .peca-dados p { margin: 0; padding-bottom: 8px; border-bottom: 1px dashed #e5e7eb; }
-        .filter-form { margin: 12px 0 18px; }
-        .filter-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-        .filter-row input { max-width: 320px; }
-        .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
-        .full { grid-column: 1 / -1; }
-        label { display: block; font-size: 14px; font-weight: bold; margin-bottom: 5px; }
-        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; }
-        table { width: 100%; border-collapse: collapse; background: white; }
-        th, td { padding: 11px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
-        th { background: #111827; color: white; }
-        .status { display: inline-block; padding: 6px 10px; border-radius: 7px; color: white; font-weight: bold; font-size: 12px; }
-        .CRIADA { background: #d97706; }
-        .VISTORIA { background: #2563eb; }
-        .LIBERADA { background: #7c3aed; }
-        .REPARO { background: #dc2626; }
-        .FINALIZADA { background: #16a34a; }
-        .baixo { color: #dc2626; font-weight: bold; }
-        .ok { color: #16a34a; font-weight: bold; }
-        .flash { padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-weight: bold; }
-        .flash-success { background: #dcfce7; color: #166534; }
-        .flash-danger { background: #fee2e2; color: #991b1b; }
-        .flash-warning { background: #fef3c7; color: #92400e; }
-        .flash-info { background: #dbeafe; color: #1e40af; }
-        @media (max-width: 760px) { .form-grid, .peca-card { grid-template-columns: 1fr; } .filter-row input, .barcode-row input { max-width: none; } .menu a, .usuario a { display: inline-block; margin-bottom: 8px; } .container { padding: 16px; } .prazo-item { align-items: flex-start; flex-direction: column; } .prazo-item span { white-space: normal; } }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} | {{ nome_oficina }}</title>
+  <meta name="theme-color" content="#1f2428">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/DMSans.woff') }}" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body>
-    <div class="topo">
-        <div class="topo-container">
-            <div>
-                <div class="brand-row">
-                    <img class="brand-logo" src="{{ url_for('static', filename='logo-ponto-pneu.png') }}" alt="Ponto do Pneu Lataria e Pintura">
-                    <div class="marca">Ponto do Pneu Lataria e Pintura</div>
-                </div>
-                <div class="menu">
-                    <a href="{{ url_for('dashboard') }}">Dashboard</a>
-                    <a href="{{ url_for('nova_os') }}">Nova OS</a>
-                    <a href="{{ url_for('listar_os') }}">Ordens de Servi&ccedil;o</a>
-                    <a href="{{ url_for('os_finalizadas') }}">Finalizadas</a>
-                    <a href="{{ url_for('financeiro') }}">Financeiro</a>
-                    <a href="{{ url_for('estoque') }}">Pe&ccedil;as em estoque</a>
-                    <a href="{{ url_for('para_brisas') }}">Para-brisas em estoque</a>
-                    {% if perfil_logado == 'admin' %}<a href="{{ url_for('usuarios') }}">Usu&aacute;rios</a>{% endif %}
-                </div>
-            </div>
-            <div class="usuario">
-                {% if usuario_logado %}Logado como <b>{{ usuario_logado }}</b> | <a href="{{ url_for('alterar_senha') }}">Alterar senha</a> | <a href="{{ url_for('logout') }}">Sair</a>{% endif %}
-            </div>
-        </div>
-    </div>
+<div class="app">
+  <header class="topo-movel">
+    <a class="marca" href="{{ url_for('painel.dashboard') }}">
+      <img src="{{ url_for('static', filename='img/logo-ponto-pneu-96.png') }}" alt="" width="40" height="40">
+      <span><span class="marca-nome">Ponto do Pneu</span></span>
+    </a>
+    <button class="botao-menu" type="button" data-abrir-menu aria-expanded="false" aria-controls="menu-principal">
+      {{ icone('menu') }}<span class="sr-only">Abrir menu</span>
+    </button>
+  </header>
 
-    <main class="container">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="flash flash-{{ category }}">{{ message }}</div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-        {% block content %}{% endblock %}
-    </main>
+  <aside class="menu" id="menu-principal">
+    <a class="marca" href="{{ url_for('painel.dashboard') }}">
+      <img src="{{ url_for('static', filename='img/logo-ponto-pneu-96.png') }}" alt="" width="52" height="52">
+      <span><span class="marca-nome">Ponto do Pneu</span><span class="marca-sub">Lataria e Pintura</span></span>
+    </a>
+    <nav aria-label="Menu principal">
+      <a class="menu-link menu-cta" href="{{ url_for('ordens.nova') }}">{{ icone('mais') }}Nova OS</a>
+      <a class="menu-link {% if rota == 'painel.dashboard' %}ativo{% endif %}" href="{{ url_for('painel.dashboard') }}">{{ icone('painel') }}Painel</a>
+
+      <span class="menu-grupo">Ordens de serviço</span>
+      <a class="menu-link {% if rota == 'ordens.lista' %}ativo{% endif %}" href="{{ url_for('ordens.lista') }}">{{ icone('os') }}Em andamento</a>
+      <a class="menu-link {% if rota == 'ordens.finalizadas' %}ativo{% endif %}" href="{{ url_for('ordens.finalizadas') }}">{{ icone('check') }}Finalizadas</a>
+      <a class="menu-link {% if secao == 'financeiro' %}ativo{% endif %}" href="{{ url_for('financeiro.index') }}">{{ icone('dinheiro') }}Financeiro</a>
+
+      <span class="menu-grupo">Estoque</span>
+      <a class="menu-link {% if secao == 'estoque' %}ativo{% endif %}" href="{{ url_for('estoque.index') }}">{{ icone('peca') }}Peças</a>
+      <a class="menu-link {% if secao == 'para_brisas' %}ativo{% endif %}" href="{{ url_for('para_brisas.index') }}">{{ icone('parabrisa') }}Para-brisas</a>
+
+      {% if perfil_logado == 'admin' %}
+      <span class="menu-grupo">Administração</span>
+      <a class="menu-link {% if secao == 'usuarios' %}ativo{% endif %}" href="{{ url_for('usuarios.index') }}">{{ icone('usuarios') }}Usuários</a>
+      {% endif %}
+    </nav>
+    {% if usuario_logado %}
+    <div class="menu-usuario">
+      <strong>{{ usuario_logado }}</strong>
+      <span class="perfil">{{ 'Administrador' if perfil_logado == 'admin' else 'Usuário' }}</span>
+      <div class="links">
+        <a href="{{ url_for('auth.alterar_senha') }}">Alterar senha</a>
+        <a href="{{ url_for('auth.logout') }}">Sair</a>
+      </div>
+    </div>
+    {% endif %}
+  </aside>
+
+  <main class="conteudo" id="conteudo">
+    <div class="conteudo-largura">
+      {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensagem in mensagens %}
+          <div class="aviso aviso-{{ categoria }}" role="{{ 'alert' if categoria == 'danger' else 'status' }}">{{ mensagem }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

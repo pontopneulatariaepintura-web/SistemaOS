@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, csrf with context %}
+{% block title %}Importar peças{% endblock %}
+{% block content %}
+<a class="voltar" href="{{ url_for('estoque.index') }}">{{ icone('voltar') }}Peças em estoque</a>
+<div class="cabecalho">
+  <div>
+    <h1>Importar peças</h1>
+    <p class="resumo">Envie um CSV do sistema antigo. Peças com o mesmo código (ou nome) são atualizadas; as outras são criadas.</p>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="form-layout">
+  {{ csrf() }}
+  <fieldset class="grupo">
+    <legend>Arquivo</legend>
+    <div class="campos">
+      <div class="campo campo-inteiro">
+        <label for="f-arquivo">Arquivo CSV</label>
+        <input id="f-arquivo" type="file" name="arquivo" accept=".csv,text/csv" required>
+        <p class="ajuda">Separado por ponto e vírgula ou vírgula. Pode ser exportado do Excel em “CSV UTF-8”.</p>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Colunas aceitas</legend>
+    <p class="grupo-ajuda">A primeira linha precisa ter os nomes das colunas. A ordem não importa e acentos são ignorados.</p>
+    <div class="tabela-wrap">
+      <table>
+        <thead><tr><th>Informação</th><th>Nomes de coluna reconhecidos</th></tr></thead>
+        <tbody>
+          <tr><td>Nome</td><td>nome, peça, descrição, produto</td></tr>
+          <tr><td>Código</td><td>código, código de barras, cod barra, barras, sku</td></tr>
+          <tr><td>Marca</td><td>fornecedor, marca</td></tr>
+          <tr><td>Condição</td><td>condição, estado, originalidade</td></tr>
+          <tr><td>Quantidade</td><td>quantidade, qtd, estoque</td></tr>
+          <tr><td>Estoque mínimo</td><td>estoque mínimo, mínimo</td></tr>
+          <tr><td>Valor unitário</td><td>valor unitário, valor, preço, custo unitário</td></tr>
+          <tr><td>Localização</td><td>localização, local (vazio vira “Oficina”)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </fieldset>
+
+  <div class="form-barra">
+    <button class="btn btn-primario" type="submit">{{ icone('upload') }}Importar</button>
+    <a class="btn" href="{{ url_for('estoque.index') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
