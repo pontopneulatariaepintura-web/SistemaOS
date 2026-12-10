@@ -40,6 +40,14 @@
           {% if peca.condicao and peca.condicao not in condicoes %}<option value="{{ peca.condicao }}" selected>{{ peca.condicao }}</option>{% endif %}
         </select>
       </div>
+      <div class="campo">
+        <label for="f-vendido">Peça vendida?</label>
+        <select id="f-vendido" name="vendido">
+          <option value="nao" {% if not peca.vendido %}selected{% endif %}>Não, está no estoque</option>
+          <option value="sim" {% if peca.vendido %}selected{% endif %}>Sim, já foi vendida</option>
+        </select>
+        {% if peca.vendido and peca.vendido_em %}<p class="ajuda">Vendida em {{ peca.vendido_em|data_hora }}.</p>{% endif %}
+      </div>
     </div>
   </fieldset>
 

@@ -16,10 +16,16 @@ OPERACOES_OS = ["Venda", "Fornecimento"]
 SEGURADORAS = [
     "Porto Seguro", "Tokio", "HDI", "Yellum", "Mapfr", "Zurich", "MaxPar", "Car Glass",
     "Alura", "Allianz", "Youse", "Suhai", "Bradesco", "Itau", "Mithsui", "Santander",
-    "Sura", "Loovi", "Conecta", "Pioneira", "Alfa", "Guara", "Potencia BR",
+    "Sura", "Loovi", "Conecta", "Pioneira", "Alfa", "Guara", "Potencia BR", "Protefort",
+    "Particular", "Não informado",
 ]
 
 CONDICOES_PECA = ["Original", "Peça paralela", "Genérica", "Alternativa", "Similar"]
 LADOS_PARA_BRISA = ["Dianteiro", "Traseiro", "Lateral esquerdo", "Lateral direito"]
+
+# Etapa em que a foto foi tirada
+TIPOS_FOTO = {"entrada": "Entrada", "preparacao": "Preparação", "finalizado": "Finalizado"}
+
+TIPOS_CHECKLIST = ["Vistoria", "Orçamento"]
 
 NOME_OFICINA = "Ponto do Pneu Lataria e Pintura"

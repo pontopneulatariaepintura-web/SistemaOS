@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checklist {{ item.placa or item.veiculo }} | Imprimir</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/impressao.css') }}">
+</head>
+<body>
+  <div class="barra">
+    <button class="btn btn-primario" type="button" onclick="window.print()">Imprimir</button>
+    <a class="btn" href="{{ url_for('checklists.ver', id=item.id) }}">Voltar ao checklist</a>
+  </div>
+  <main class="folha">
+    <header class="doc-topo">
+      <img src="{{ url_for('static', filename='img/logo-ponto-pneu-256.png') }}" alt="Logo Ponto do Pneu">
+      <div>
+        <div class="doc-oficina">Ponto do Pneu Auto Center</div>
+        <p class="doc-sub">Lataria e Pintura</p>
+        <p class="doc-sub">Checklist de {{ (item.tipo or 'Vistoria')|lower }}</p>
+      </div>
+      <div class="doc-numero">
+        <span>Data</span>
+        <strong style="font-size:26px">{{ item.data|data }}</strong>
+      </div>
+    </header>
+
+    <section class="secao">
+      <h2>Veículo e cliente</h2>
+      <div class="campos">
+        <div><span class="rotulo">Placa</span>{% if item.placa %}<span class="placa"><span>{{ item.placa }}</span></span>{% else %}<span class="valor">-</span>{% endif %}</div>
+        <div><span class="rotulo">Veículo</span><span class="valor">{{ item.veiculo or '-' }}</span></div>
+        <div><span class="rotulo">Quilometragem</span><span class="valor">{{ item.km|numero if item.km else '-' }}</span></div>
+        <div><span class="rotulo">Cliente</span><span class="valor">{{ item.cliente or '-' }}</span></div>
+        <div><span class="rotulo">Contato</span><span class="valor">{{ item.contato or '-' }}</span></div>
+        <div><span class="rotulo">Seguradora</span><span class="valor">{{ item.seguradora or '-' }}</span></div>
+      </div>
+    </section>
+
+    <section class="secao">
+      <h2>Vistoria</h2>
+      <div class="campos">
+        <div><span class="rotulo">Vistoriador</span><span class="valor">{{ item.vistoriador or '-' }}</span></div>
+        <div><span class="rotulo">Responsável pelo orçamento</span><span class="valor">{{ item.responsavel_orcamento or '-' }}</span></div>
+        <div><span class="rotulo">Responsável pela lataria</span><span class="valor">{{ item.responsavel_lataria or '-' }}</span></div>
+        <div><span class="rotulo">Chegou guinchado</span><span class="valor">{{ 'Sim' if item.guinchado else 'Não' }}</span></div>
+        <div><span class="rotulo">Sensor de chuva</span><span class="valor">{{ 'Sim' if item.sensor_chuva else 'Não' }}</span></div>
+        <div><span class="rotulo">Avaria visível</span><span class="valor">{{ 'Sim' if item.tem_avaria else 'Não' }}</span></div>
+        <div style="grid-column:1/-1"><span class="rotulo">Avarias e serviço a fazer</span><span class="valor">{{ item.avarias or '-' }}</span></div>
+        <div style="grid-column:1/-1"><span class="rotulo">Observações</span><span class="valor">{{ item.observacoes or '-' }}</span></div>
+      </div>
+    </section>
+
+    {% if item.fotos %}
+    <section class="secao">
+      <h2>Fotos</h2>
+      <div class="fotos">
+        {% for foto in item.fotos %}<img src="{{ url_for('checklists.foto', id=foto.id) }}" alt="Foto {{ loop.index }}">{% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="assinaturas">
+      <div>Assinatura do cliente</div>
+      <div>Vistoriador</div>
+    </section>
+  </main>
+</body>
+</html>

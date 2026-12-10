@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, csrf, campo_moeda with context %}
+{% set editando = item.id is not none %}
+{% block title %}{{ 'Editar checklist' if editando else 'Novo checklist' }}{% endblock %}
+{% block content %}
+<a class="voltar" href="{{ url_for('checklists.index') }}">{{ icone('voltar') }}Checklists</a>
+<div class="cabecalho">
+  <div>
+    <h1>{{ 'Checklist ' ~ (item.placa or item.veiculo) if editando else 'Novo checklist de vistoria' }}</h1>
+    <p class="resumo">Registre como o carro chegou. Depois dá para gerar a OS a partir dele.</p>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="form-layout">
+  {{ csrf() }}
+  <fieldset class="grupo">
+    <legend>Veículo e cliente</legend>
+    <div class="campos campos-3">
+      <div class="campo">
+        <label for="f-placa">Placa</label>
+        <input id="f-placa" class="input-placa" type="text" name="placa" value="{{ item.placa or '' }}" maxlength="10" autocomplete="off" placeholder="ABC1D23">
+      </div>
+      <div class="campo">
+        <label for="f-veiculo">Veículo</label>
+        <input id="f-veiculo" type="text" name="veiculo" value="{{ item.veiculo or '' }}" placeholder="Ex.: Onix 1.0 2022">
+      </div>
+      <div class="campo">
+        <label for="f-km">Quilometragem</label>
+        <input id="f-km" type="number" min="0" inputmode="numeric" name="km" value="{{ item.km or '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-cliente">Cliente</label>
+        <input id="f-cliente" type="text" name="cliente" value="{{ item.cliente or '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-contato">Contato</label>
+        <input id="f-contato" type="text" name="contato" value="{{ item.contato or '' }}" placeholder="Telefone ou nome">
+      </div>
+      <div class="campo">
+        <label for="f-seguradora">Seguradora</label>
+        <select id="f-seguradora" name="seguradora">
+          <option value="">Não informada</option>
+          {% for s in seguradoras %}<option value="{{ s }}" {% if item.seguradora == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          {% if item.seguradora and item.seguradora not in seguradoras %}<option value="{{ item.seguradora }}" selected>{{ item.seguradora }}</option>{% endif %}
+        </select>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Vistoria</legend>
+    <div class="campos campos-3">
+      <div class="campo">
+        <label for="f-data">Data</label>
+        <input id="f-data" type="date" name="data" value="{{ item.data.isoformat() if item.data else '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-tipo">Tipo</label>
+        <select id="f-tipo" name="tipo">
+          {% for t in tipos %}<option value="{{ t }}" {% if item.tipo == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="campo">
+        <label for="f-vistoriador">Vistoriador</label>
+        <input id="f-vistoriador" type="text" name="vistoriador" value="{{ item.vistoriador or '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-responsavel_orcamento">Responsável pelo orçamento</label>
+        <input id="f-responsavel_orcamento" type="text" name="responsavel_orcamento" value="{{ item.responsavel_orcamento or '' }}">
+      </div>
+      <div class="campo">
+        <label for="f-responsavel_lataria">Responsável pela lataria</label>
+        <input id="f-responsavel_lataria" type="text" name="responsavel_lataria" value="{{ item.responsavel_lataria or '' }}">
+      </div>
+      <div class="campo"></div>
+      {% for nome, rotulo in [('guinchado', 'Chegou guinchado?'), ('sensor_chuva', 'Tem sensor de chuva?'), ('tem_avaria', 'Tem avaria visível?')] %}
+      <div class="campo">
+        <label for="f-{{ nome }}">{{ rotulo }}</label>
+        <select id="f-{{ nome }}" name="{{ nome }}">
+          <option value="nao" {% if not item[nome] %}selected{% endif %}>Não</option>
+          <option value="sim" {% if item[nome] %}selected{% endif %}>Sim</option>
+        </select>
+      </div>
+      {% endfor %}
+      <div class="campo campo-inteiro">
+        <label for="f-avarias">Avarias e serviço a fazer</label>
+        <textarea id="f-avarias" name="avarias" rows="3">{{ item.avarias or '' }}</textarea>
+      </div>
+      <div class="campo campo-inteiro">
+        <label for="f-observacoes">Observações</label>
+        <textarea id="f-observacoes" name="observacoes" rows="3">{{ item.observacoes or '' }}</textarea>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Orçamento</legend>
+    <div class="campos">
+      {{ campo_moeda('valor_orcamento', 'Valor do orçamento', item.valor_orcamento if item.valor_orcamento is not none else '') }}
+      <div class="campo campo-inteiro">
+        <label for="f-itens_orcamento">Itens do orçamento</label>
+        <textarea id="f-itens_orcamento" name="itens_orcamento" rows="4" placeholder="Um item por linha">{{ item.itens_orcamento or '' }}</textarea>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="grupo">
+    <legend>Fotos</legend>
+    <div class="campos">
+      <div class="campo">
+        <label for="f-tipo_foto">Etapa das fotos</label>
+        <select id="f-tipo_foto" name="tipo_foto">
+          {% for valor, nome in tipos_foto.items() %}<option value="{{ valor }}">{{ nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="campo">
+        <label for="f-fotos">{{ 'Adicionar fotos' if editando else 'Fotos do veículo' }}</label>
+        <input id="f-fotos" type="file" name="fotos" accept="image/*" multiple data-contador="contador-fotos">
+        <p class="ajuda" id="contador-fotos" aria-live="polite"></p>
+      </div>
+    </div>
+    {% if editando and item.fotos %}
+    <div class="galeria" style="margin-top:16px">
+      {% for foto in item.fotos %}
+      <figure>
+        <a href="{{ url_for('checklists.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('checklists.foto', id=foto.id) }}" alt="Foto {{ loop.index }}" loading="lazy"></a>
+        <figcaption>
+          <span class="muted">{{ foto.tipo_label or ('Foto ' ~ loop.index) }}</span>
+          {% if perfil_logado == 'admin' %}<button class="btn btn-sm btn-perigo" type="submit" form="excluir-foto-{{ foto.id }}">Excluir</button>{% endif %}
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </fieldset>
+
+  <div class="form-barra">
+    <button class="btn btn-primario" type="submit">{{ icone('check') }}{{ 'Salvar alterações' if editando else 'Salvar checklist' }}</button>
+    <a class="btn" href="{{ url_for('checklists.ver', id=item.id) if editando else url_for('checklists.index') }}">Cancelar</a>
+  </div>
+</form>
+
+{% if editando and perfil_logado == 'admin' %}
+{% for foto in item.fotos %}
+<form id="excluir-foto-{{ foto.id }}" method="post" action="{{ url_for('checklists.excluir_foto', id=foto.id) }}" data-confirmar="Excluir esta foto?">{{ csrf() }}</form>
+{% endfor %}
+{% endif %}
+{% endblock %}

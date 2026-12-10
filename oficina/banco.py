@@ -28,6 +28,15 @@ COLUNAS_ADICIONADAS = {
         "data_criacao": "{timestamp}",
         "ultima_atualizacao": "{timestamp}",
         "fechamento_id": "INTEGER",
+        "checklist_id": "INTEGER",
+        "origem_id": "VARCHAR(40)",
+    },
+    "os_foto": {
+        "tipo": "VARCHAR(20)",
+        "origem_url": "VARCHAR(255)",
+    },
+    "estoque_peca_foto": {
+        "origem_url": "VARCHAR(255)",
     },
     "fechamento_financeiro": {
         "total_valor_negociado": "FLOAT",
@@ -44,6 +53,9 @@ COLUNAS_ADICIONADAS = {
     "estoque_peca": {
         "condicao": "VARCHAR(30)",
         "originalidade": "VARCHAR(30)",
+        "vendido": "BOOLEAN",
+        "vendido_em": "{timestamp}",
+        "origem_id": "VARCHAR(40)",
     },
 }
 

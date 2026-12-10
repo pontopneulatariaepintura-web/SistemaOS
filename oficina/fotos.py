@@ -5,8 +5,10 @@ from flask import flash, make_response, request
 from extensions import db
 
 
-def salvar_fotos(modelo, campo_dono, dono_id, nome_item):
+def salvar_fotos(modelo, campo_dono, dono_id, nome_item, tipo=None):
     """Salva as imagens do campo 'fotos' do formulario.
+
+    tipo: etapa da foto (entrada, preparacao, finalizado), quando o modelo tiver esse campo.
 
     modelo: OSFoto ou EstoquePecaFoto; campo_dono: 'os_id' ou 'peca_id'.
     Retorna quantas fotos foram salvas.
@@ -22,9 +24,11 @@ def salvar_fotos(modelo, campo_dono, dono_id, nome_item):
         dados = foto.read()
         if not dados:
             continue
+        extras = {"tipo": tipo} if tipo and hasattr(modelo, "tipo") else {}
         db.session.add(
             modelo(
                 **{campo_dono: dono_id},
+                **extras,
                 filename=foto.filename,
                 content_type=foto.mimetype or "image/jpeg",
                 data=dados,

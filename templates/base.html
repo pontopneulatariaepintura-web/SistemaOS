@@ -34,6 +34,7 @@
       <a class="menu-link {% if rota == 'painel.dashboard' %}ativo{% endif %}" href="{{ url_for('painel.dashboard') }}">{{ icone('painel') }}Painel</a>
 
       <span class="menu-grupo">Ordens de serviço</span>
+      <a class="menu-link {% if secao == 'checklists' %}ativo{% endif %}" href="{{ url_for('checklists.index') }}">{{ icone('checklist') }}Checklists</a>
       <a class="menu-link {% if rota == 'ordens.lista' %}ativo{% endif %}" href="{{ url_for('ordens.lista') }}">{{ icone('os') }}Em andamento</a>
       <a class="menu-link {% if rota == 'ordens.finalizadas' %}ativo{% endif %}" href="{{ url_for('ordens.finalizadas') }}">{{ icone('check') }}Finalizadas</a>
       <a class="menu-link {% if secao == 'financeiro' %}ativo{% endif %}" href="{{ url_for('financeiro.index') }}">{{ icone('dinheiro') }}Financeiro</a>
@@ -45,6 +46,7 @@
       {% if perfil_logado == 'admin' %}
       <span class="menu-grupo">Administração</span>
       <a class="menu-link {% if secao == 'usuarios' %}ativo{% endif %}" href="{{ url_for('usuarios.index') }}">{{ icone('usuarios') }}Usuários</a>
+      <a class="menu-link {% if secao == 'importacao' %}ativo{% endif %}" href="{{ url_for('importacao.index') }}">{{ icone('upload') }}Importar dados</a>
       {% endif %}
     </nav>
     {% if usuario_logado %}

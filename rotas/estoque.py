@@ -69,6 +69,12 @@ def _preencher_peca(peca, form):
     peca.condicao = (form.get("condicao") or "Original").strip()
     peca.originalidade = ""
     peca.localizacao = peca.localizacao or LOCAL_PADRAO
+    vendido = form.get("vendido") == "sim"
+    if vendido and not peca.vendido:
+        peca.vendido_em = datetime.now()
+    elif not vendido:
+        peca.vendido_em = None
+    peca.vendido = vendido
 
 
 def _tela_formulario(peca):

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, csrf with context %}
+{% block title %}Importar dados{% endblock %}
+{% block content %}
+<div class="cabecalho">
+  <div>
+    <h1>Importar dados</h1>
+    <p class="resumo">Traz OS, peças, checklists e fotos do sistema antigo. Pode rodar mais de uma vez: nada é duplicado e o sistema antigo não é alterado.</p>
+  </div>
+</div>
+
+<section class="painel">
+  <div class="painel-titulo"><h2>1. Registros do sistema antigo</h2></div>
+  <form method="post" action="{{ url_for('importacao.registros') }}" class="form-layout">
+    {{ csrf() }}
+    <div class="campo">
+      <label for="f-base">Endereço do sistema antigo</label>
+      <input id="f-base" type="url" name="base" value="{{ base }}" required>
+    </div>
+    <div class="acoes" style="margin-top:0">
+      <button class="btn btn-primario" type="submit">{{ icone('upload') }}Importar OS, peças e checklists</button>
+    </div>
+  </form>
+</section>
+
+<section class="painel">
+  <div class="painel-titulo">
+    <h2>2. Fotos</h2>
+    <span class="muted">{{ fila.ok }} baixada(s), {{ fila.pendente }} na fila, {{ fila.erro }} com erro</span>
+  </div>
+  {% if fila.pendente %}
+  <p class="grupo-ajuda" id="aviso-fotos">As fotos são baixadas em lotes. {% if continuar %}Baixando o próximo lote... deixe esta página aberta.{% else %}Clique para continuar.{% endif %}</p>
+  <form method="post" action="{{ url_for('importacao.fotos') }}" id="form-fotos">
+    {{ csrf() }}
+    <input type="hidden" name="base" value="{{ base }}">
+    <button class="btn btn-escuro" type="submit" data-sem-trava>{{ icone('foto') }}Baixar próximas fotos</button>
+  </form>
+  {% elif fila.ok or fila.erro %}
+  <p class="grupo-ajuda">Nenhuma foto na fila.</p>
+  {% else %}
+  <p class="grupo-ajuda">Importe os registros primeiro; as fotos entram na fila automaticamente.</p>
+  {% endif %}
+  {% if fila.erro %}
+  <div class="aviso aviso-warning" style="margin-top:14px">
+    {{ fila.erro }} foto(s) não foram baixadas.{% for e in erros %}<br><small>{{ e.filename }}: {{ e.erro }}</small>{% endfor %}
+  </div>
+  <form method="post" action="{{ url_for('importacao.tentar_de_novo') }}">{{ csrf() }}<button class="btn" type="submit">Tentar de novo</button></form>
+  {% endif %}
+</section>
+
+<section class="painel">
+  <div class="painel-titulo"><h2>3. Usuários do sistema local</h2></div>
+  <p class="grupo-ajuda">Envie o arquivo <b>SistemaOS\instance\database.db</b> do computador da oficina para copiar os usuários (alisson, italo, cleverson...). Cada um continua entrando com a mesma senha. As OS de teste desse arquivo não são copiadas.</p>
+  <form method="post" action="{{ url_for('importacao.usuarios') }}" enctype="multipart/form-data" class="acoes" style="margin-top:0">
+    {{ csrf() }}
+    <input type="file" name="banco" accept=".db" required style="max-width:420px">
+    <button class="btn" type="submit">{{ icone('usuarios') }}Copiar usuários</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if continuar and fila.pendente %}
+<script>
+  // Continua sozinho ate terminar a fila
+  setTimeout(function () { document.getElementById("form-fotos").submit(); }, 600);
+</script>
+{% endif %}
+{% endblock %}

@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 
 from extensions import db
 from models import OS, OSFoto
-from oficina.constantes import OPERACOES_OS, SEGURADORAS, STATUS_FLOW, STATUS_LABELS, TIPOS_REPARO
+from oficina.constantes import OPERACOES_OS, SEGURADORAS, STATUS_FLOW, STATUS_LABELS, TIPOS_FOTO, TIPOS_REPARO
 from oficina.fotos import resposta_foto, salvar_fotos
 from oficina.seguranca import admin_required, login_required
 from oficina.util import parse_date, parse_float
@@ -38,7 +38,8 @@ def ler_formulario(form, os_atual=None):
     obrigatorios = ["numero_os", "cliente", "placa", "seguradora", "tipo_reparo"]
     if not all(dados[c] for c in obrigatorios) or not form.get("valor_pecas") or not form.get("valor_mao_obra"):
         return dados, "Preencha todos os campos obrigatórios (marcados com *)."
-    if dados["seguradora"] not in SEGURADORAS:
+    seguradora_antiga = os_atual.seguradora if os_atual is not None else None
+    if dados["seguradora"] not in SEGURADORAS and dados["seguradora"] != seguradora_antiga:
         return dados, "Selecione uma seguradora da lista."
     if dados["tipo_reparo"] not in TIPOS_REPARO:
         return dados, "Selecione um tipo de reparo da lista."
@@ -88,6 +89,7 @@ def _tela_formulario(valores, os_item=None):
         tipos_reparo=TIPOS_REPARO,
         operacoes_os=OPERACOES_OS,
         seguradoras=SEGURADORAS,
+        tipos_foto=TIPOS_FOTO,
     )
 
 
@@ -103,7 +105,7 @@ def nova():
         nova_os = OS(**dados, status="CRIADA", criado_por=session["username"])
         db.session.add(nova_os)
         db.session.commit()
-        salvar_fotos(OSFoto, "os_id", nova_os.id, "OS")
+        salvar_fotos(OSFoto, "os_id", nova_os.id, "OS", tipo=request.form.get("tipo_foto"))
         flash(f"OS #{nova_os.numero_os} criada.", "success")
         return redirect(url_for("ordens.lista"))
 
@@ -182,7 +184,7 @@ def editar(id):
         if status in STATUS_FLOW:
             os_item.status = status
         db.session.commit()
-        salvar_fotos(OSFoto, "os_id", os_item.id, "OS")
+        salvar_fotos(OSFoto, "os_id", os_item.id, "OS", tipo=request.form.get("tipo_foto"))
         flash(f"OS #{os_item.numero_os} atualizada.", "success")
         return redirect(url_for("ordens.lista"))
 

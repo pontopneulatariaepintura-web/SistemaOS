@@ -50,7 +50,7 @@
     </div>
     <div>
       <h2 class="peca-nome">{{ peca.nome }}
-        {% if peca.estoque_baixo %}<span class="selo selo-baixo">Estoque baixo</span>{% endif %}
+        {% if peca.vendido %}<span class="selo selo-neutro">Vendida</span>{% elif peca.estoque_baixo %}<span class="selo selo-baixo">Estoque baixo</span>{% endif %}
       </h2>
       <div class="peca-meta">
         <span>Código <b>{{ peca.codigo or '-' }}</b></span>

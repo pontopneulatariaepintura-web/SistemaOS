@@ -4,7 +4,7 @@ entao o banco atual (SQLite local ou Postgres do Render) continua funcionando.""
 from datetime import datetime
 
 from extensions import db
-from oficina.constantes import STATUS_FLOW, STATUS_LABELS
+from oficina.constantes import STATUS_FLOW, STATUS_LABELS, TIPOS_FOTO
 
 
 def calcular_valor_os(valor_os, valor_negociado, valor_pecas, valor_mao_obra):
@@ -60,6 +60,8 @@ class OS(db.Model):
     data_criacao = db.Column(db.DateTime, default=datetime.utcnow)
     ultima_atualizacao = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     fechamento_id = db.Column(db.Integer, db.ForeignKey("fechamento_financeiro.id"))
+    checklist_id = db.Column(db.Integer)
+    origem_id = db.Column(db.String(40))  # id no sistema antigo (importacao)
 
     @property
     def valor_total(self):
@@ -151,6 +153,12 @@ class OSFoto(db.Model):
     # e nao toda vez que a lista de OS e aberta.
     data = db.deferred(db.Column(db.LargeBinary, nullable=False))
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    tipo = db.Column(db.String(20))  # entrada, preparacao, finalizado
+    origem_url = db.Column(db.String(255))
+
+    @property
+    def tipo_label(self):
+        return TIPOS_FOTO.get(self.tipo or "", "")
 
     os = db.relationship(
         "OS",
@@ -169,6 +177,9 @@ class EstoquePeca(db.Model):
     localizacao = db.Column(db.String(120))
     condicao = db.Column(db.String(30))
     originalidade = db.Column(db.String(30))
+    vendido = db.Column(db.Boolean, default=False)
+    vendido_em = db.Column(db.DateTime)
+    origem_id = db.Column(db.String(40))
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
     atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -192,6 +203,7 @@ class EstoquePecaFoto(db.Model):
     content_type = db.Column(db.String(80), default="image/jpeg")
     data = db.deferred(db.Column(db.LargeBinary, nullable=False))
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    origem_url = db.Column(db.String(255))
 
     peca = db.relationship(
         "EstoquePeca",
@@ -241,3 +253,68 @@ class EstoqueParaBrisa(db.Model):
     @property
     def estoque_baixo(self):
         return (self.quantidade or 0) <= (self.estoque_minimo or 0)
+
+
+class Checklist(db.Model):
+    """Checklist de vistoria feito quando o carro chega na oficina."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    placa = db.Column(db.String(20))
+    veiculo = db.Column(db.String(120))
+    cliente = db.Column(db.String(120))
+    contato = db.Column(db.String(120))
+    seguradora = db.Column(db.String(120))
+    vistoriador = db.Column(db.String(80))
+    responsavel_orcamento = db.Column(db.String(80))
+    responsavel_lataria = db.Column(db.String(80))
+    tipo = db.Column(db.String(30), default="Vistoria")
+    data = db.Column(db.Date)
+    km = db.Column(db.Integer)
+    guinchado = db.Column(db.Boolean, default=False)
+    sensor_chuva = db.Column(db.Boolean, default=False)
+    tem_avaria = db.Column(db.Boolean, default=False)
+    avarias = db.Column(db.Text)
+    observacoes = db.Column(db.Text)
+    valor_orcamento = db.Column(db.Float)
+    itens_orcamento = db.Column(db.Text)  # um item por linha
+    os_id = db.Column(db.Integer)
+    criado_por = db.Column(db.String(80))
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    origem_id = db.Column(db.String(40))
+
+    fotos = db.relationship(
+        "ChecklistFoto", backref="checklist", lazy=True,
+        cascade="all, delete-orphan", order_by="ChecklistFoto.id",
+    )
+
+    @property
+    def os(self):
+        return db.session.get(OS, self.os_id) if self.os_id else None
+
+
+class ChecklistFoto(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    checklist_id = db.Column(db.Integer, db.ForeignKey("checklist.id"), nullable=False)
+    filename = db.Column(db.String(255))
+    content_type = db.Column(db.String(80), default="image/jpeg")
+    tipo = db.Column(db.String(20), default="entrada")
+    data = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    origem_url = db.Column(db.String(255))
+
+    @property
+    def tipo_label(self):
+        return TIPOS_FOTO.get(self.tipo or "", "")
+
+
+class ImportacaoFoto(db.Model):
+    """Fila de fotos a baixar do sistema antigo (a importacao e feita em lotes)."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    alvo = db.Column(db.String(20), nullable=False)  # os, peca, checklist
+    alvo_id = db.Column(db.Integer, nullable=False)
+    url = db.Column(db.String(255), nullable=False)
+    filename = db.Column(db.String(255))
+    tipo = db.Column(db.String(20))
+    status = db.Column(db.String(20), default="pendente")  # pendente, ok, erro
+    erro = db.Column(db.String(255))

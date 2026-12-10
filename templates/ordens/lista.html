@@ -90,6 +90,7 @@
       {% endif %}
       <a class="btn btn-sm" href="{{ url_for('ordens.editar', id=os.id) }}">{{ icone('editar') }}Editar</a>
       <a class="btn btn-sm" href="{{ url_for('ordens.imprimir', id=os.id) }}" target="_blank" rel="noopener">{{ icone('imprimir') }}Imprimir</a>
+      {% if os.checklist_id %}<a class="btn btn-sm" href="{{ url_for('checklists.ver', id=os.checklist_id) }}">{{ icone('checklist') }}Checklist</a>{% endif %}
       {% if perfil_logado == 'admin' %}
         {{ botao_post(url_for('ordens.excluir', id=os.id), 'Excluir', 'btn btn-sm btn-perigo', confirmar='Excluir a OS #' ~ os.numero_os ~ '? As fotos dela também serão apagadas.', icone_nome='lixo') }}
       {% endif %}

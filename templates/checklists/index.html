@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icone, placa with context %}
+{% block title %}Checklists de vistoria{% endblock %}
+{% block content %}
+<div class="cabecalho">
+  <div>
+    <h1>Checklists de vistoria</h1>
+    <p class="resumo">{{ itens|length }} {{ 'checklist' if itens|length == 1 else 'checklists' }}{% if busca %} encontrados para “{{ busca }}”{% endif %}</p>
+  </div>
+  <div class="acoes">
+    <a class="btn btn-primario" href="{{ url_for('checklists.novo') }}">{{ icone('mais') }}Novo checklist</a>
+  </div>
+</div>
+
+<div class="barra-filtros">
+  <form class="busca" method="get" role="search">
+    <label class="sr-only" for="busca-cl">Pesquisar checklist</label>
+    <input id="busca-cl" type="search" name="q" value="{{ busca }}" placeholder="Placa, veículo ou cliente">
+    <button class="btn" type="submit">{{ icone('busca') }}<span class="sr-only">Pesquisar</span></button>
+    {% if busca %}<a class="btn btn-texto" href="{{ url_for('checklists.index') }}">Limpar</a>{% endif %}
+  </form>
+</div>
+
+<div class="tabela-wrap">
+  <table>
+    <thead>
+      <tr><th>Data</th><th>Placa</th><th>Veículo</th><th>Cliente</th><th>Vistoriador</th><th>Tipo</th><th class="num">Fotos</th><th>OS</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for item in itens %}
+      <tr>
+        <td class="num" style="text-align:left">{{ item.data|data }}</td>
+        <td>{{ placa(item.placa) }}</td>
+        <td><b>{{ item.veiculo or '-' }}</b></td>
+        <td>{{ item.cliente or '-' }}</td>
+        <td>{{ item.vistoriador or '-' }}</td>
+        <td>{{ item.tipo or '-' }}</td>
+        <td class="num">{{ item.fotos|length }}</td>
+        <td>{% if item.os %}<a href="{{ url_for('ordens.editar', id=item.os.id) }}">#{{ item.os.numero_os }}</a>{% else %}<span class="muted">Sem OS</span>{% endif %}</td>
+        <td class="acoes-cel"><a class="btn btn-sm" href="{{ url_for('checklists.ver', id=item.id) }}">Abrir</a></td>
+      </tr>
+      {% else %}
+      <tr class="tabela-vazia"><td colspan="9">{% if busca %}Nenhum checklist encontrado.{% else %}Nenhum checklist ainda. <a href="{{ url_for('checklists.novo') }}">Fazer o primeiro</a>.{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
