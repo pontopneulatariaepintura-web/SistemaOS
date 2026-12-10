@@ -99,3 +99,14 @@ def preparar_banco():
     garantir_admin()
     from oficina.numeracao import numerar_antigas
     numerar_antigas()
+    marcar_historico_cilia()
+
+
+def marcar_historico_cilia():
+    """Orcamentos antigos do Cilia (importados ja fechados) viram so historico."""
+    from models import OS
+    from oficina.cilia import HISTORICO
+    alteradas = OS.query.filter(OS.origem_id.like("cilia-%"), OS.status == "FINALIZADA",
+                                OS.criado_por == "cilia").update({"criado_por": HISTORICO}, synchronize_session=False)
+    if alteradas:
+        db.session.commit()

@@ -8,6 +8,7 @@ from extensions import db
 from models import OS
 from oficina.constantes import SEGURADORAS, TIPOS_REPARO
 from oficina.numeracao import Sequencia
+from oficina.util import to_float
 
 RE_PLACA = re.compile(r"^[A-Z]{3}-?\d[A-Z0-9]\d{2}$")
 RE_DATA = re.compile(r"^\d{2}/\d{2}/\d{4}$")
@@ -28,10 +29,12 @@ APELIDOS = {
 }
 
 
+HISTORICO = "cilia-historico"  # criado_por dos orcamentos antigos (ja fechados no Cilia)
+
+
 def fora_do_financeiro(os_item):
-    """Historico do Cilia sem valor nenhum nao aparece no financeiro."""
-    return (os_item.status == "FINALIZADA" and (os_item.origem_id or "").startswith("cilia-")
-            and not os_item.valor_total)
+    """Orcamentos antigos do Cilia sao so historico: nao entram no fechamento."""
+    return os_item.criado_por == HISTORICO
 
 
 def nome_seguradora(texto):
@@ -136,6 +139,90 @@ def _atualizar_descricao(os_item, c):
     return False
 
 
+RE_MARCA = re.compile(r"Valores do Cilia: [^\n]*")
+
+
+def _dinheiro(texto):
+    return to_float((texto or "").strip(), 0.0)
+
+
+def _brl(valor):
+    return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _marca(v):
+    return (f"Valores do Cilia: mão de obra {_brl(v['mo'])}; peças oficina {_brl(v['pecas_oficina'])}; "
+            f"peças seguradora {_brl(v['pecas_seguradora'])}; franquia {_brl(v['franquia'])}; "
+            f"total {_brl(v['total'])}.")
+
+
+def _valores_da_marca(descricao):
+    achado = RE_MARCA.search(descricao or "")
+    if not achado:
+        return None
+    numeros = re.findall(r"R\$ ([\d.]+,\d{2})", achado.group(0))
+    if len(numeros) != 5:
+        return None
+    mo, pecas_oficina, _seg, franquia, total = (_dinheiro(n) for n in numeros)
+    return (round(pecas_oficina, 2), round(mo, 2), round(total, 2), round(franquia, 2))
+
+
+def ler_valores(texto):
+    """Linhas "CILIAVAL|orcamento|veiculo|mao_obra|pecas_seguradora|pecas_oficina|bruto|franquia|deducao|total"."""
+    valores = []
+    for linha in (texto or "").splitlines():
+        if not linha.startswith("CILIAVAL|"):
+            continue
+        partes = linha.split("|")[1:]
+        if len(partes) < 9 or not partes[0].strip():
+            continue
+        valores.append({
+            "orcamento_id": partes[0].strip().split(".")[0],
+            "veiculo": partes[1].strip(),
+            "mo": _dinheiro(partes[2]),
+            "pecas_seguradora": _dinheiro(partes[3]),
+            "pecas_oficina": _dinheiro(partes[4]),
+            "franquia": _dinheiro(partes[6]),
+            "total": _dinheiro(partes[8]),
+        })
+    return valores
+
+
+def aplicar_valores(texto):
+    """Preenche modelo e valores das OS que vieram do Cilia. Nao mexe em valores
+    que alguem ja editou na OS (so troca se estao zerados ou iguais aos do Cilia)."""
+    valores = ler_valores(texto)
+    resumo = {"lidos": len(valores), "com_valor": [], "sem_os": 0, "editadas": []}
+    if not valores:
+        return resumo
+    por_origem = {o.origem_id: o for o in OS.query.filter(OS.origem_id.like("cilia-%"))}
+    for v in valores:
+        os_item = por_origem.get(f"cilia-{v['orcamento_id']}")
+        if not os_item:
+            resumo["sem_os"] += 1
+            continue
+        if v["veiculo"] and not (os_item.carro_modelo or "").strip():
+            os_item.carro_modelo = v["veiculo"][:120]
+        atuais = (round(os_item.valor_pecas or 0, 2), round(os_item.valor_mao_obra or 0, 2),
+                  round(os_item.orcamento or 0, 2), round(os_item.franquia or 0, 2))
+        livres = atuais == (0, 0, 0, 0) or atuais == _valores_da_marca(os_item.descricao_servico)
+        if not livres:
+            resumo["editadas"].append(os_item.numero_os)
+            continue
+        os_item.valor_pecas = v["pecas_oficina"]
+        os_item.valor_mao_obra = v["mo"]
+        os_item.orcamento = v["total"]
+        os_item.franquia = v["franquia"]
+        descricao = os_item.descricao_servico or ""
+        marca = _marca(v)
+        os_item.descricao_servico = RE_MARCA.sub(lambda _: marca, descricao, count=1) if RE_MARCA.search(descricao) \
+            else (descricao + "\n" + marca).strip()
+        if v["total"] or v["mo"]:
+            resumo["com_valor"].append(os_item.numero_os)
+    db.session.commit()
+    return resumo
+
+
 def importar(texto, usuario="cilia"):
     """Cria uma OS para cada orcamento novo. Retorna o resumo."""
     cartoes = ler_texto(texto)
@@ -195,7 +282,7 @@ def importar(texto, usuario="cilia"):
             valor_pecas=0, valor_mao_obra=0, custo_pecas=0, orcamento=0, franquia=0,
             total_receber=0, valor_negociado=0, contrapartida_financeira=0,
             faturado_maxpar=0, valor_os=0,
-            criado_por=usuario,
+            criado_por=HISTORICO if fechado else usuario,
         )
         db.session.add(nova)
         todas_por_placa.setdefault(c["placa"], []).append(nova)

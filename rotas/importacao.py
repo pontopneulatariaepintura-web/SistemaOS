@@ -90,23 +90,38 @@ def usuarios():
 @bp.route("/importar/cilia", methods=["POST"])
 @admin_required
 def cilia_texto():
+    """Aceita os cartoes do Cilia (cria/atualiza OS) e/ou linhas CILIAVAL (valores)."""
     texto = request.form.get("texto") or ""
+    tem_valores = "CILIAVAL|" in texto
     try:
         resumo = cilia.importar(texto, usuario="cilia")
+        valores = cilia.aplicar_valores(texto) if tem_valores else None
     except Exception as erro:  # noqa: BLE001
         db.session.rollback()
         flash(f"Não foi possível ler o texto do Cilia: {erro}", "danger")
         return redirect(url_for("importacao.index"))
-    if not resumo["lidos"]:
+    if not resumo["lidos"] and not valores:
         flash("Nenhum orçamento encontrado no texto. Copie a lista inteira da tela Orçamentos de Sinistros do Cilia.", "warning")
         return redirect(url_for("importacao.index"))
-    criadas = resumo["criadas"]
-    msg = f"{resumo['lidos']} orçamento(s) lidos do Cilia. {len(criadas)} OS criada(s)"
-    if criadas:
-        msg += f" ({criadas[0]} a {criadas[-1]})" if len(criadas) > 1 else f" ({criadas[0]})"
-    if resumo["atualizadas"]:
-        msg += f". {len(resumo['atualizadas'])} atualizada(s) com o status novo do Cilia"
-    if resumo["ja_existiam"]:
-        msg += f". {len(resumo['ja_existiam'])} já estavam no sistema"
-    flash(msg + ".", "success")
-    return redirect(url_for("ordens.lista", status="VISTORIA"))
+    partes = []
+    if resumo["lidos"]:
+        criadas = resumo["criadas"]
+        msg = f"{resumo['lidos']} orçamento(s) lidos do Cilia. {len(criadas)} OS criada(s)"
+        if criadas:
+            msg += f" ({criadas[0]} a {criadas[-1]})" if len(criadas) > 1 else f" ({criadas[0]})"
+        if resumo["atualizadas"]:
+            msg += f". {len(resumo['atualizadas'])} atualizada(s) com o status novo do Cilia"
+        if resumo["ja_existiam"]:
+            msg += f". {len(resumo['ja_existiam'])} já estavam no sistema"
+        partes.append(msg + ".")
+    if valores:
+        msg = f"Valores: {valores['lidos']} orçamento(s) lidos, {len(valores['com_valor'])} OS com valores preenchidos."
+        if valores["editadas"]:
+            msg += f" {len(valores['editadas'])} já tinham valores editados na oficina e não foram alteradas."
+        if valores["sem_os"]:
+            msg += f" {valores['sem_os']} sem OS correspondente."
+        partes.append(msg)
+    flash(" ".join(partes), "success")
+    if resumo["lidos"]:
+        return redirect(url_for("ordens.lista", status="VISTORIA"))
+    return redirect(url_for("importacao.index"))
