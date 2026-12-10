@@ -74,6 +74,9 @@ def create_app(config_class=Config):
 
     with app.app_context():
         preparar_banco()
+        # Fecha as conexoes abertas na preparacao: se o gunicorn criar os
+        # processos depois daqui, cada um abre as suas (conexao SSL nao pode ser dividida).
+        db.engine.dispose()
     from oficina.copia_banco import iniciar_se_pedido
     iniciar_se_pedido(app)
 

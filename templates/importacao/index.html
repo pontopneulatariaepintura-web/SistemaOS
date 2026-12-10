@@ -11,8 +11,8 @@
 
 {% if copia.estado != 'desligada' %}
 <div class="aviso aviso-{{ 'success' if copia.estado == 'concluida' else 'danger' if copia.estado == 'erro' else 'info' }}" role="status">
-  <b>Troca de banco:</b> {{ {'copiando': 'copiando os dados do banco antigo…', 'concluida': 'cópia concluída.', 'pulada': 'nada a copiar.', 'erro': 'a cópia falhou.'}[copia.estado] }}
-  <small>{{ copia.detalhe }}</small>
+  <b>Troca de banco:</b> {{ {'aguardando': 'vai começar.', 'copiando': 'copiando os dados do banco antigo…', 'concluida': 'cópia concluída.', 'pulada': 'nada a copiar.', 'erro': 'a cópia falhou.'}[copia.estado] }}
+  <small>{{ copia.detalhe }}<br>De: {{ copia.origem }} → para: {{ copia.destino }}</small>
 </div>
 {% endif %}
 

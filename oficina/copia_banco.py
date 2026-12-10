@@ -7,6 +7,7 @@ nao tem nenhuma OS, os dados sao copiados em segundo plano, numa transacao so
 O banco antigo so e lido, nunca alterado."""
 
 import logging
+import re
 import threading
 
 from sqlalchemy import create_engine, func, inspect, select, text
@@ -38,9 +39,16 @@ def _ajustar_sequencias(conexao):
         ))
 
 
+def host(url):
+    """So o servidor do banco (sem usuario e senha), para mostrar na tela."""
+    achado = re.search(r"@([^/:?\s'\"]+)", url or "")
+    return achado.group(1) if achado else ("sqlite" if "sqlite" in (url or "") else "?")
+
+
 def copiar(url_origem, engine_destino):
-    origem = create_engine(normalizar_url(url_origem), pool_pre_ping=True)
+    origem = None
     try:
+        origem = create_engine(normalizar_url(url_origem), pool_pre_ping=True)
         with origem.connect() as leitura, engine_destino.begin() as escrita:
             tabela_os = db.metadata.tables["os"]
             if escrita.execute(select(func.count()).select_from(tabela_os)).scalar():
@@ -77,17 +85,33 @@ def copiar(url_origem, engine_destino):
         situacao.update(estado="erro", detalhe=str(erro)[:300])
         log.exception("Copia do banco antigo falhou")
     finally:
-        origem.dispose()
+        if origem is not None:
+            origem.dispose()
 
 
 def iniciar_se_pedido(app):
+    """A copia comeca no primeiro acesso (dentro do processo que atende o site,
+    e nao no processo principal do gunicorn, que nao deve abrir conexoes)."""
     url = (app.config.get("COPIAR_DE") or "").strip()
     if not url:
         return
-    situacao.update(estado="copiando", detalhe="começando")
+    situacao.update(estado="aguardando", detalhe="começa no primeiro acesso ao site",
+                    origem=host(url), destino=host(app.config.get("SQLALCHEMY_DATABASE_URI")))
+    trava = threading.Lock()
+    iniciada = []
 
-    def rodar():
-        with app.app_context():
-            copiar(url, db.engine)
+    @app.before_request
+    def comecar_copia():
+        if iniciada:
+            return
+        with trava:
+            if iniciada:
+                return
+            iniciada.append(True)
+            situacao.update(estado="copiando", detalhe="começando")
 
-    threading.Thread(target=rodar, name="copia-banco", daemon=True).start()
+            def rodar():
+                with app.app_context():
+                    copiar(url, db.engine)
+
+            threading.Thread(target=rodar, name="copia-banco", daemon=True).start()
