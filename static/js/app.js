@@ -100,3 +100,44 @@
     });
   }
 })();
+
+// Navegacao mais rapida: busca a pagina ao passar o mouse/encostar no link
+// e mostra uma barra de carregamento ao clicar.
+(function () {
+  var buscadas = {};
+  var proibido = /\/(logout|excluir|zerar|avancar)|xlsx|docx|excel|imprimir|etiqueta|_foto|\/foto/;
+  function linkBom(a) {
+    if (!a || !a.href || a.target === "_blank" || a.hasAttribute("download")) return false;
+    if (a.origin !== location.origin || a.hash && a.pathname === location.pathname) return false;
+    return !proibido.test(a.pathname + a.search);
+  }
+  function prebuscar(a) {
+    if (!linkBom(a) || buscadas[a.href]) return;
+    buscadas[a.href] = true;
+    var l = document.createElement("link");
+    l.rel = "prefetch"; l.href = a.href; l.as = "document";
+    document.head.appendChild(l);
+  }
+  var timer;
+  document.addEventListener("mouseover", function (e) {
+    var a = e.target.closest && e.target.closest("a");
+    if (!a) return;
+    clearTimeout(timer);
+    timer = setTimeout(function () { prebuscar(a); }, 80);
+  });
+  document.addEventListener("touchstart", function (e) {
+    prebuscar(e.target.closest && e.target.closest("a"));
+  }, { passive: true });
+
+  var barra = document.createElement("div");
+  barra.className = "barra-carregando";
+  document.body.appendChild(barra);
+  function carregando() { barra.classList.add("ativa"); }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a");
+    if (a && a.href && a.target !== "_blank" && a.origin === location.origin && !e.ctrlKey && !e.metaKey && !e.shiftKey &&
+        !(a.hash && a.pathname === location.pathname) && !/xlsx|docx|excel/.test(a.href)) carregando();
+  });
+  document.addEventListener("submit", function (e) { if (!e.defaultPrevented && !e.target.target) carregando(); });
+  window.addEventListener("pageshow", function () { barra.classList.remove("ativa"); });
+})();

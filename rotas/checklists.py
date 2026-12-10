@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from sqlalchemy.orm import selectinload
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from extensions import db
@@ -46,7 +47,11 @@ def index():
         termo = f"%{busca}%"
         query = query.filter(db.or_(Checklist.placa.ilike(termo), Checklist.veiculo.ilike(termo),
                                     Checklist.cliente.ilike(termo)))
-    itens = query.order_by(Checklist.id.desc()).all()
+    itens = query.options(selectinload(Checklist.fotos)).order_by(Checklist.id.desc()).all()
+    ids = {i.os_id for i in itens if i.os_id}
+    ordens = {o.id: o for o in OS.query.filter(OS.id.in_(ids))} if ids else {}
+    for i in itens:
+        i.__dict__["_os"] = ordens.get(i.os_id)
     return render_template("checklists/index.html", itens=itens, busca=busca)
 
 

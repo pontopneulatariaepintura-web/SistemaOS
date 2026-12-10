@@ -153,6 +153,7 @@ class OSFoto(db.Model):
     # "deferred": a imagem so e carregada do banco quando for exibida,
     # e nao toda vez que a lista de OS e aberta.
     data = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    miniatura = db.deferred(db.Column(db.LargeBinary))  # versao pequena para as listas
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
     tipo = db.Column(db.String(20))  # entrada, preparacao, finalizado
     origem_url = db.Column(db.String(255))
@@ -203,6 +204,7 @@ class EstoquePecaFoto(db.Model):
     filename = db.Column(db.String(255))
     content_type = db.Column(db.String(80), default="image/jpeg")
     data = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    miniatura = db.deferred(db.Column(db.LargeBinary))  # versao pequena para as listas
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
     origem_url = db.Column(db.String(255))
 
@@ -290,6 +292,8 @@ class Checklist(db.Model):
 
     @property
     def os(self):
+        if "_os" in self.__dict__:  # ja carregada pela lista (uma consulta so)
+            return self.__dict__["_os"]
         return db.session.get(OS, self.os_id) if self.os_id else None
 
 
@@ -300,6 +304,7 @@ class ChecklistFoto(db.Model):
     content_type = db.Column(db.String(80), default="image/jpeg")
     tipo = db.Column(db.String(20), default="entrada")
     data = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    miniatura = db.deferred(db.Column(db.LargeBinary))  # versao pequena para as listas
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
     origem_url = db.Column(db.String(255))
 

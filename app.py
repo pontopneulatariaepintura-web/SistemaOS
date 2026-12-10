@@ -52,6 +52,26 @@ def create_app(config_class=Config):
             "status_labels": STATUS_LABELS,
         }
 
+    versoes = {}
+
+    @app.url_defaults
+    def versao_estatico(endpoint, valores):
+        """Poe ?v=<data do arquivo> nos arquivos estaticos: o navegador guarda por
+        um ano e so baixa de novo quando o arquivo muda."""
+        if endpoint != "static" or "filename" not in valores or "v" in valores:
+            return
+        nome = valores["filename"]
+        if nome not in versoes:
+            try:
+                versoes[nome] = int(os.path.getmtime(os.path.join(app.static_folder, nome)))
+            except OSError:
+                versoes[nome] = 0
+        valores["v"] = versoes[nome]
+
+    @app.route("/saude")
+    def saude():  # para monitor externo manter o servidor acordado (nao usa o banco)
+        return "ok", 200, {"Cache-Control": "no-store"}
+
     with app.app_context():
         preparar_banco()
 

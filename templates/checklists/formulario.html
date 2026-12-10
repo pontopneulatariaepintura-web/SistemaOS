@@ -123,7 +123,7 @@
     <div class="galeria" style="margin-top:16px">
       {% for foto in item.fotos %}
       <figure>
-        <a href="{{ url_for('checklists.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('checklists.foto', id=foto.id) }}" alt="Foto {{ loop.index }}" loading="lazy"></a>
+        <a href="{{ url_for('checklists.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('checklists.foto', id=foto.id, m=1) }}" alt="Foto {{ loop.index }}" loading="lazy"></a>
         <figcaption>
           <span class="muted">{{ foto.tipo_label or ('Foto ' ~ loop.index) }}</span>
           {% if perfil_logado == 'admin' %}<button class="btn btn-sm btn-perigo" type="submit" form="excluir-foto-{{ foto.id }}">Excluir</button>{% endif %}

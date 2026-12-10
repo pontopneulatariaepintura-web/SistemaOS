@@ -769,4 +769,9 @@ tfoot td { font-weight: 700; background: var(--primer-2); border-top: 1px solid 
 }
 .os-numero .os-anterior { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; }
 .campo-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; font-size: 14px; color: var(--texto-2, inherit); cursor: pointer; }
-.campo-check input { width: 18px; height: 18px; accent-color: var(--amarelo, #f2b200); }
+.campo-check input { width: 18px; height: 18px; accent-color: var(--sinal); }
+
+/* Barra fina no topo enquanto a proxima pagina carrega */
+.barra-carregando { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--sinal); z-index: 9999; opacity: 0; pointer-events: none; }
+.barra-carregando.ativa { opacity: 1; width: 85%; transition: width 6s cubic-bezier(.1,.7,.2,1); }
+@media (prefers-reduced-motion: reduce) { .barra-carregando.ativa { transition: none; width: 100%; } }

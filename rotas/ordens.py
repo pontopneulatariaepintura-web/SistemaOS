@@ -1,5 +1,6 @@
 """Ordens de servico: cadastro, lista, edicao, etapas, fotos e impressao."""
 
+from sqlalchemy.orm import selectinload
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from extensions import db
@@ -11,6 +12,8 @@ from oficina.seguranca import admin_required, login_required
 from oficina.util import parse_date, parse_float
 
 bp = Blueprint("ordens", __name__)
+
+POR_PAGINA = 20  # finalizadas mostradas por vez
 
 CAMPOS_VALOR = [
     "valor_pecas", "valor_mao_obra", "custo_pecas", "orcamento", "franquia",
@@ -134,7 +137,7 @@ def lista():
     query = _filtrar_busca(query, busca)
     return render_template(
         "ordens/lista.html",
-        os_list=query.order_by(OS.id.desc()).all(),
+        os_list=query.options(selectinload(OS.fotos)).order_by(OS.id.desc()).all(),
         titulo=titulo,
         empty_message=vazio if not busca else f"Nenhuma OS encontrada para “{busca}”.",
         status_atual=status,
@@ -146,10 +149,13 @@ def lista():
 @login_required
 def finalizadas():
     busca = (request.args.get("q") or "").strip()
+    limite = min(max(request.args.get("limite", POR_PAGINA, type=int) or POR_PAGINA, POR_PAGINA), 5000)
     query = _filtrar_busca(OS.query.filter_by(status="FINALIZADA"), busca)
+    os_list = query.options(selectinload(OS.fotos)).order_by(OS.id.desc()).limit(limite + 1).all()
     return render_template(
         "ordens/lista.html",
-        os_list=query.order_by(OS.id.desc()).all(),
+        os_list=os_list[:limite],
+        mais_link=url_for("ordens.finalizadas", q=busca or None, limite=limite + POR_PAGINA) if len(os_list) > limite else None,
         titulo="OS finalizadas",
         empty_message="Nenhuma OS finalizada ainda." if not busca else f"Nenhuma OS encontrada para “{busca}”.",
         status_atual="FINALIZADA",

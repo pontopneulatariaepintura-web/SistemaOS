@@ -24,12 +24,16 @@ def descrever_prazo(dias):
     return f"vence em {dias} dias", "warning"
 
 
-def montar_alertas_prazo():
+def montar_alertas_prazo(ordens=None):
     hoje = datetime.now().date()
     limite = hoje + timedelta(days=DIAS_DE_ANTECEDENCIA)
     alertas = []
 
-    for os_item in OS.query.filter(OS.status != "FINALIZADA").all():
+    if ordens is None:
+        ordens = OS.query.filter(OS.status != "FINALIZADA").all()
+    for os_item in ordens:
+        if os_item.status == "FINALIZADA":
+            continue
         for titulo, campo, status_validos in PRAZOS:
             if os_item.status not in status_validos:
                 continue

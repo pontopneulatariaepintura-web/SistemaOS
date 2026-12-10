@@ -33,11 +33,16 @@ COLUNAS_ADICIONADAS = {
         "numero_anterior": "VARCHAR(60)",
     },
     "os_foto": {
+        "miniatura": "{blob}",
         "tipo": "VARCHAR(20)",
         "origem_url": "VARCHAR(255)",
     },
     "estoque_peca_foto": {
         "origem_url": "VARCHAR(255)",
+        "miniatura": "{blob}",
+    },
+    "checklist_foto": {
+        "miniatura": "{blob}",
     },
     "fechamento_financeiro": {
         "total_valor_negociado": "FLOAT",
@@ -64,12 +69,13 @@ COLUNAS_ADICIONADAS = {
 def garantir_colunas():
     inspector = inspect(db.engine)
     timestamp = "TIMESTAMP" if db.engine.dialect.name == "postgresql" else "DATETIME"
+    blob = "BYTEA" if db.engine.dialect.name == "postgresql" else "BLOB"
 
     for tabela, colunas in COLUNAS_ADICIONADAS.items():
         existentes = {coluna["name"] for coluna in inspector.get_columns(tabela)}
         for nome, tipo in colunas.items():
             if nome not in existentes:
-                tipo_sql = tipo.format(timestamp=timestamp)
+                tipo_sql = tipo.format(timestamp=timestamp, blob=blob)
                 db.session.execute(text(f"ALTER TABLE {tabela} ADD COLUMN {nome} {tipo_sql}"))
     db.session.commit()
 

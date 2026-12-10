@@ -79,7 +79,7 @@
 
     {% if os.fotos %}
     <div class="miniaturas">
-      {% for foto in os.fotos[:6] %}<a href="{{ url_for('ordens.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('ordens.foto', id=foto.id) }}" alt="Foto {{ loop.index }} da OS {{ os.numero_os }}" loading="lazy"></a>{% endfor %}
+      {% for foto in os.fotos[:6] %}<a href="{{ url_for('ordens.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('ordens.foto', id=foto.id, m=1) }}" alt="Foto {{ loop.index }} da OS {{ os.numero_os }}" loading="lazy"></a>{% endfor %}
       {% if os.fotos|length > 6 %}<a class="btn btn-sm btn-texto" href="{{ url_for('ordens.editar', id=os.id) }}#fotos">+{{ os.fotos|length - 6 }} fotos</a>{% endif %}
     </div>
     {% endif %}
@@ -107,4 +107,5 @@
   </div>
 {% endfor %}
 </div>
+{% if mais_link %}<div class="acoes" style="justify-content:center"><a class="btn" href="{{ mais_link }}">Mostrar mais OS finalizadas</a></div>{% endif %}
 {% endblock %}

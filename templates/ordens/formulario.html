@@ -161,7 +161,7 @@
     <div class="galeria" style="margin-top:16px">
       {% for foto in os.fotos %}
       <figure>
-        <a href="{{ url_for('ordens.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('ordens.foto', id=foto.id) }}" alt="Foto {{ loop.index }} da OS {{ os.numero_os }}" loading="lazy"></a>
+        <a href="{{ url_for('ordens.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('ordens.foto', id=foto.id, m=1) }}" alt="Foto {{ loop.index }} da OS {{ os.numero_os }}" loading="lazy"></a>
         <figcaption>
           <span class="muted">{{ foto.tipo_label or ('Foto ' ~ loop.index) }}</span>
           {% if perfil_logado == 'admin' %}

@@ -4,6 +4,7 @@ import csv
 from datetime import datetime
 from io import StringIO
 
+from sqlalchemy.orm import selectinload
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from extensions import db
@@ -48,7 +49,7 @@ def index():
             termo = f"%{codigo_lido}%"
             query = query.filter(db.or_(EstoquePeca.nome.ilike(termo), EstoquePeca.codigo.ilike(termo)))
 
-    pecas = query.order_by(EstoquePeca.nome).all()
+    pecas = query.options(selectinload(EstoquePeca.fotos)).order_by(EstoquePeca.nome).all()
     return render_template(
         "estoque/index.html",
         pecas=pecas,

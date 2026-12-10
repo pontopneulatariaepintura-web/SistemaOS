@@ -62,7 +62,7 @@
   <div class="galeria">
     {% for foto in item.fotos %}
     <figure>
-      <a href="{{ url_for('checklists.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('checklists.foto', id=foto.id) }}" alt="Foto {{ loop.index }}" loading="lazy"></a>
+      <a href="{{ url_for('checklists.foto', id=foto.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('checklists.foto', id=foto.id, m=1) }}" alt="Foto {{ loop.index }}" loading="lazy"></a>
       <figcaption><span class="muted">{{ foto.tipo_label or ('Foto ' ~ loop.index) }}</span></figcaption>
     </figure>
     {% endfor %}
