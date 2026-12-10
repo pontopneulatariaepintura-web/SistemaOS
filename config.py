@@ -7,10 +7,19 @@ CHAVE_PADRAO = "troque-esta-chave-em-producao"
 
 
 def _url_banco():
-    url = os.getenv("DATABASE_URL", "sqlite:///database.db")
-    # O Render entrega "postgres://", mas o SQLAlchemy exige "postgresql://".
-    if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+    url = (os.getenv("DATABASE_URL") or "sqlite:///database.db").strip()
+    # Aceita o valor colado com "DATABASE_URL=", "psql" ou aspas em volta.
+    if url.startswith("DATABASE_URL="):
+        url = url.split("=", 1)[1].strip()
+    if url.startswith("psql "):
+        url = url[5:].strip()
+    url = url.strip("'\"")
+    # O sistema usa o driver psycopg2: normaliza "postgres://" (Render)
+    # e "postgresql+psycopg://" (snippet do Neon) para "postgresql://".
+    for prefixo in ("postgres://", "postgresql+psycopg://", "postgresql+psycopg2://"):
+        if url.startswith(prefixo):
+            url = "postgresql://" + url[len(prefixo):]
+            break
     return url
 
 
