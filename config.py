@@ -1,6 +1,7 @@
 """Configuracoes do sistema, lidas das variaveis de ambiente."""
 
 import os
+import re
 from datetime import timedelta
 
 CHAVE_PADRAO = "troque-esta-chave-em-producao"
@@ -8,12 +9,10 @@ CHAVE_PADRAO = "troque-esta-chave-em-producao"
 
 def _url_banco():
     url = (os.getenv("DATABASE_URL") or "sqlite:///database.db").strip()
-    # Aceita o valor colado com "DATABASE_URL=", "psql" ou aspas em volta.
-    if url.startswith("DATABASE_URL="):
-        url = url.split("=", 1)[1].strip()
-    if url.startswith("psql "):
-        url = url[5:].strip()
-    url = url.strip("'\"")
+    # Se foi colado um trecho de codigo (ex.: snippet do Neon), pega so o endereco.
+    achado = re.search(r"postgres(?:ql)?(?:\+\w+)?://[^\s'\"`]+", url)
+    if achado:
+        url = achado.group(0)
     # O sistema usa o driver psycopg2: normaliza "postgres://" (Render)
     # e "postgresql+psycopg://" (snippet do Neon) para "postgresql://".
     for prefixo in ("postgres://", "postgresql+psycopg://", "postgresql+psycopg2://"):
