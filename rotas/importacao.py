@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from extensions import db
 from models import ImportacaoFoto
-from oficina import cilia, importacao
+from oficina import cilia, copia_banco, importacao
 from oficina.seguranca import admin_required
 
 bp = Blueprint("importacao", __name__)
@@ -26,6 +26,7 @@ def index():
         fila=importacao.situacao_fila(),
         erros=ImportacaoFoto.query.filter_by(status="erro").limit(5).all(),
         continuar=request.args.get("continuar") == "1",
+        copia=copia_banco.situacao,
     )
 
 

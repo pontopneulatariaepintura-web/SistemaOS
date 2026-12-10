@@ -74,6 +74,8 @@ def create_app(config_class=Config):
 
     with app.app_context():
         preparar_banco()
+    from oficina.copia_banco import iniciar_se_pedido
+    iniciar_se_pedido(app)
 
     return app
 

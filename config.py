@@ -8,7 +8,11 @@ CHAVE_PADRAO = "troque-esta-chave-em-producao"
 
 
 def _url_banco():
-    url = (os.getenv("DATABASE_URL") or "sqlite:///database.db").strip()
+    return normalizar_url(os.getenv("DATABASE_URL") or "sqlite:///database.db")
+
+
+def normalizar_url(url):
+    url = (url or "").strip()
     # Se foi colado um trecho de codigo (ex.: snippet do Neon), pega so o endereco.
     achado = re.search(r"postgres(?:ql)?(?:\+\w+)?://[^\s'\"`]+", url)
     if achado:
@@ -26,6 +30,8 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", CHAVE_PADRAO)
     SQLALCHEMY_DATABASE_URI = _url_banco()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Endereco do banco antigo, so durante uma troca de banco (ver oficina/copia_banco.py)
+    COPIAR_DE = os.getenv("COPIAR_DE", "")
     # Reconecta sozinho se o Postgres do Render derrubar a conexao ociosa.
     SQLALCHEMY_ENGINE_OPTIONS = {
         # Sem "pre_ping" (que gastava uma ida ao banco a cada pagina); a conexao

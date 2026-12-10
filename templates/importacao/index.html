@@ -9,6 +9,13 @@
   </div>
 </div>
 
+{% if copia.estado != 'desligada' %}
+<div class="aviso aviso-{{ 'success' if copia.estado == 'concluida' else 'danger' if copia.estado == 'erro' else 'info' }}" role="status">
+  <b>Troca de banco:</b> {{ {'copiando': 'copiando os dados do banco antigo…', 'concluida': 'cópia concluída.', 'pulada': 'nada a copiar.', 'erro': 'a cópia falhou.'}[copia.estado] }}
+  <small>{{ copia.detalhe }}</small>
+</div>
+{% endif %}
+
 <section class="painel">
   <div class="painel-titulo"><h2>Orçamentos do Cilia</h2></div>
   <p class="grupo-ajuda">No Cilia, abra <b>Orçamentos de Sinistros &gt; Pesquisa Avançada</b>, filtre os status em aberto, role a lista até o fim, aperte Ctrl+A e Ctrl+C e cole aqui. Cada orçamento novo vira uma OS com número da loja (PP-0001...). Placas que já têm OS aberta não são duplicadas.</p>
