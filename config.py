@@ -29,7 +29,7 @@ class Config:
     # Reconecta sozinho se o Postgres do Render derrubar a conexao ociosa.
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
-    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+    PERMANENT_SESSION_LIFETIME = timedelta(days=30)  # com "manter conectado"; sem ele a sessao cai apos 8h parada
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # limite de upload por envio (fotos)

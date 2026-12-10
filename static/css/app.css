@@ -768,3 +768,5 @@ tfoot td { font-weight: 700; background: var(--primer-2); border-top: 1px solid 
   * { transition: none !important; animation: none !important; }
 }
 .os-numero .os-anterior { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.campo-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; font-size: 14px; color: var(--texto-2, inherit); cursor: pointer; }
+.campo-check input { width: 18px; height: 18px; accent-color: var(--amarelo, #f2b200); }

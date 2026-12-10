@@ -4,6 +4,7 @@ forjados por outros sites (token CSRF)."""
 from functools import wraps
 import hmac
 import secrets
+import time
 
 from flask import flash, redirect, request, session, url_for
 
@@ -58,6 +59,26 @@ def verificar_csrf():
     return redirect(destino)
 
 
+HORAS_SEM_LEMBRAR = 8
+
+
+def expirar_sessao_parada():
+    """Sem "manter conectado", a sessao cai depois de 8h sem uso."""
+    if "user_id" not in session or session.get("lembrar"):
+        return None
+    agora = int(time.time())
+    visto = session.get("visto", agora)
+    if agora - visto > HORAS_SEM_LEMBRAR * 3600:
+        session.clear()
+        return None
+    if agora - visto > 60:
+        session["visto"] = agora
+    elif "visto" not in session:
+        session["visto"] = agora
+    return None
+
+
 def registrar_seguranca(app):
+    app.before_request(expirar_sessao_parada)
     app.before_request(verificar_csrf)
     app.jinja_env.globals["csrf_token"] = csrf_token

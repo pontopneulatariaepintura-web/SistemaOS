@@ -86,10 +86,27 @@ def _descricao(c):
     )
 
 
+RE_BLOCO = re.compile(r"Importado do Cilia\..*?Responsável: [^\n]*\.", re.S)
+
+
+def _atualizar_descricao(os_item, c):
+    """Troca so o trecho do Cilia na descricao; o resto escrito pela oficina fica."""
+    atual = os_item.descricao_servico or ""
+    novo = _descricao(c)
+    if RE_BLOCO.search(atual):
+        trocado = RE_BLOCO.sub(lambda _: novo, atual, count=1)
+    else:
+        trocado = (atual + "\n\n" + novo).strip()
+    if trocado != atual:
+        os_item.descricao_servico = trocado
+        return True
+    return False
+
+
 def importar(texto, usuario="cilia"):
     """Cria uma OS para cada orcamento novo. Retorna o resumo."""
     cartoes = ler_texto(texto)
-    resumo = {"lidos": len(cartoes), "criadas": [], "ja_existiam": []}
+    resumo = {"lidos": len(cartoes), "criadas": [], "ja_existiam": [], "atualizadas": []}
     if not cartoes:
         return resumo
 
@@ -107,7 +124,12 @@ def importar(texto, usuario="cilia"):
             continue
         vistos.add(origem)
 
-        existente = ja_importadas.get(origem) or abertas_por_placa.get(c["placa"])
+        importada = ja_importadas.get(origem)
+        if importada:
+            if _atualizar_descricao(importada, c):
+                resumo["atualizadas"].append(importada.numero_os)
+            continue
+        existente = abertas_por_placa.get(c["placa"])
         if existente:
             if not existente.numero_anterior:
                 existente.numero_anterior = c["sinistro"][:60]

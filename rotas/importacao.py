@@ -103,6 +103,8 @@ def cilia_texto():
     msg = f"{resumo['lidos']} orçamento(s) lidos do Cilia. {len(criadas)} OS criada(s)"
     if criadas:
         msg += f" ({criadas[0]} a {criadas[-1]})" if len(criadas) > 1 else f" ({criadas[0]})"
+    if resumo["atualizadas"]:
+        msg += f". {len(resumo['atualizadas'])} atualizada(s) com o status novo do Cilia"
     if resumo["ja_existiam"]:
         msg += f". {len(resumo['ja_existiam'])} já estavam no sistema"
     flash(msg + ".", "success")

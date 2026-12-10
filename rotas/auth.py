@@ -28,6 +28,7 @@ def login():
             session["user_id"] = usuario.id
             session["username"] = usuario.username
             session["role"] = usuario.role
+            session["lembrar"] = request.form.get("lembrar") == "sim"
             return redirect(url_for("painel.dashboard"))
 
         flash("Usuário ou senha incorretos.", "danger")
