@@ -13,11 +13,11 @@ def _url_banco():
     achado = re.search(r"postgres(?:ql)?(?:\+\w+)?://[^\s'\"`]+", url)
     if achado:
         url = achado.group(0)
-    # O sistema usa o driver psycopg2: normaliza "postgres://" (Render)
-    # e "postgresql+psycopg://" (snippet do Neon) para "postgresql://".
-    for prefixo in ("postgres://", "postgresql+psycopg://", "postgresql+psycopg2://"):
+    # O sistema usa o driver psycopg2 (pacote psycopg2-binary). O driver vai
+    # explicito porque o SQLAlchemy 2.1 mudou o padrao de "postgresql://".
+    for prefixo in ("postgres://", "postgresql://", "postgresql+psycopg://", "postgresql+psycopg2://"):
         if url.startswith(prefixo):
-            url = "postgresql://" + url[len(prefixo):]
+            url = "postgresql+psycopg2://" + url[len(prefixo):]
             break
     return url
 
