@@ -28,6 +28,12 @@ APELIDOS = {
 }
 
 
+def fora_do_financeiro(os_item):
+    """Historico do Cilia sem valor nenhum nao aparece no financeiro."""
+    return (os_item.status == "FINALIZADA" and (os_item.origem_id or "").startswith("cilia-")
+            and not os_item.valor_total)
+
+
 def nome_seguradora(texto):
     simples = (texto or "").lower()
     for chave, nome in APELIDOS.items():
@@ -43,7 +49,47 @@ def _valor(linha, rotulo):
     return linha[len(rotulo):].strip() if linha.startswith(rotulo) else ""
 
 
+STATUS_FECHADOS = {"analisado", "concluído", "concluido"}
+
+
+def _cartao(seguradora, placa, sinistro, status, versao, data, orcamento, cliente, responsavel, conclusao):
+    placa = (placa or "").upper().replace(" ", "")
+    data = (data or "").strip()
+    if not RE_PLACA.match(placa) or not RE_DATA.match(data):
+        return None
+    orcamento = (orcamento or "").strip()
+    return {
+        "seguradora": seguradora.strip(),
+        "placa": placa.replace("-", ""),
+        "sinistro": sinistro.strip(),
+        "status": status.strip(),
+        "versao": versao.strip(),
+        "data": datetime.strptime(data, "%d/%m/%Y").date(),
+        "orcamento": orcamento,
+        "orcamento_id": orcamento.split(".")[0],
+        "cliente": cliente.strip(),
+        "responsavel": responsavel.strip(),
+        "conclusao": conclusao.strip(),
+    }
+
+
 def ler_texto(texto):
+    """Aceita o texto copiado da tela do Cilia ou linhas compactas
+    "CILIA|seguradora|placa|sinistro|status|versao|data|orcamento|cliente|responsavel|conclusao"."""
+    compactas = []
+    for linha in (texto or "").splitlines():
+        if linha.startswith("CILIA|"):
+            partes = linha.split("|")[1:]
+            if len(partes) >= 10:
+                c = _cartao(*partes[:10])
+                if c:
+                    compactas.append(c)
+    if compactas:
+        return compactas
+    return _ler_cartoes(texto)
+
+
+def _ler_cartoes(texto):
     """Le os cartoes da lista do Cilia. Cada cartao tem:
     seguradora, placa, n. sinistro, status, versao, data, '•', prazo,
     'Orçamento: x.y', 'Cliente: ...', 'Responsável: ...', 'Conclusão: ...'."""
@@ -53,28 +99,15 @@ def ler_texto(texto):
         if not linha.startswith("Orçamento:") or i < 8:
             continue
         seguradora, placa, sinistro, status, versao, data = linhas[i - 8:i - 2]
-        placa = placa.upper().replace(" ", "")
-        if not RE_PLACA.match(placa) or not RE_DATA.match(data):
-            continue
         extras = {}
         for seguinte in linhas[i + 1:i + 4]:
             for rotulo in ("Cliente:", "Responsável:", "Conclusão:"):
                 if seguinte.startswith(rotulo):
                     extras[rotulo] = _valor(seguinte, rotulo)
-        orcamento = _valor(linha, "Orçamento:")
-        cartoes.append({
-            "seguradora": seguradora,
-            "placa": placa.replace("-", ""),
-            "sinistro": sinistro,
-            "status": status,
-            "versao": versao,
-            "data": datetime.strptime(data, "%d/%m/%Y").date(),
-            "orcamento": orcamento,
-            "orcamento_id": orcamento.split(".")[0],
-            "cliente": extras.get("Cliente:", ""),
-            "responsavel": extras.get("Responsável:", ""),
-            "conclusao": extras.get("Conclusão:", ""),
-        })
+        c = _cartao(seguradora, placa, sinistro, status, versao, data, _valor(linha, "Orçamento:"),
+                    extras.get("Cliente:", ""), extras.get("Responsável:", ""), extras.get("Conclusão:", ""))
+        if c:
+            cartoes.append(c)
     return cartoes
 
 
@@ -111,9 +144,12 @@ def importar(texto, usuario="cilia"):
         return resumo
 
     ja_importadas = {o.origem_id: o for o in OS.query.filter(OS.origem_id.like("cilia-%"))}
-    abertas_por_placa = {}
-    for o in OS.query.filter(OS.status != "FINALIZADA"):
-        abertas_por_placa.setdefault((o.placa or "").replace("-", "").upper(), o)
+    abertas_por_placa, todas_por_placa = {}, {}
+    for o in OS.query.all():
+        chave = (o.placa or "").replace("-", "").upper()
+        todas_por_placa.setdefault(chave, []).append(o)
+        if o.status != "FINALIZADA":
+            abertas_por_placa.setdefault(chave, o)
 
     hoje = datetime.now().date()
     sequencia = Sequencia()
@@ -129,7 +165,13 @@ def importar(texto, usuario="cilia"):
             if _atualizar_descricao(importada, c):
                 resumo["atualizadas"].append(importada.numero_os)
             continue
-        existente = abertas_por_placa.get(c["placa"])
+        fechado = c["status"].lower() in STATUS_FECHADOS
+        if fechado:
+            # Orcamento antigo: se ja ha OS da mesma placa perto dessa data, e a mesma.
+            existente = next((o for o in todas_por_placa.get(c["placa"], [])
+                              if o.data_entrada and abs((o.data_entrada - c["data"]).days) <= 120), None)
+        else:
+            existente = abertas_por_placa.get(c["placa"])
         if existente:
             if not existente.numero_anterior:
                 existente.numero_anterior = c["sinistro"][:60]
@@ -147,15 +189,16 @@ def importar(texto, usuario="cilia"):
             tipo_reparo=TIPOS_REPARO[2],
             tipo_operacao="Venda",
             descricao_servico=_descricao(c),
-            status="VISTORIA",
+            status="FINALIZADA" if fechado else "VISTORIA",
             data_entrada=c["data"],
-            data_vistoria=c["data"] if c["data"] >= hoje else None,
+            data_vistoria=c["data"] if c["data"] >= hoje and not fechado else None,
             valor_pecas=0, valor_mao_obra=0, custo_pecas=0, orcamento=0, franquia=0,
             total_receber=0, valor_negociado=0, contrapartida_financeira=0,
             faturado_maxpar=0, valor_os=0,
             criado_por=usuario,
         )
         db.session.add(nova)
+        todas_por_placa.setdefault(c["placa"], []).append(nova)
         resumo["criadas"].append(nova.numero_os)
 
     db.session.commit()

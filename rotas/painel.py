@@ -6,6 +6,7 @@ from sqlalchemy import case, func
 from extensions import db
 from models import OS, EstoqueParaBrisa, EstoquePeca
 from oficina.constantes import STATUS_FLOW
+from oficina.cilia import fora_do_financeiro
 from oficina.prazos import montar_alertas_prazo
 from oficina.seguranca import login_required
 
@@ -22,7 +23,7 @@ def dashboard():
         if o.status in por_status:
             por_status[o.status] += 1
     em_andamento = sum(1 for o in ordens if o.status != "FINALIZADA")
-    em_aberto = [o for o in ordens if o.fechamento_id is None]
+    em_aberto = [o for o in ordens if o.fechamento_id is None and not fora_do_financeiro(o)]
 
     pecas = db.session.query(
         func.count(EstoquePeca.id),

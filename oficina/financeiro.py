@@ -12,7 +12,8 @@ def ordens_em_aberto(busca="", mais_recentes_primeiro=True):
     if busca:
         query = query.filter(OS.numero_os.ilike(f"%{busca}%"))
     ordem = OS.id.desc() if mais_recentes_primeiro else OS.id.asc()
-    return query.order_by(ordem).all()
+    from oficina.cilia import fora_do_financeiro
+    return [o for o in query.order_by(ordem).all() if not fora_do_financeiro(o)]
 
 
 def calcular_totais(ordens):
