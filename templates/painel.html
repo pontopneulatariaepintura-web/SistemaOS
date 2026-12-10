@@ -34,7 +34,7 @@
     <a class="prazo prazo-{{ alerta.classe }}" href="{{ url_for('ordens.editar', id=alerta.os.id) }}">
       <div class="prazo-data"><strong>{{ alerta.prazo.strftime('%d') }}</strong><span>{{ alerta.prazo.strftime('%m/%Y') }}</span></div>
       <div class="prazo-info">
-        <b>{{ alerta.tipo }}</b> da OS #{{ alerta.os.numero_os }} {{ placa(alerta.os.placa) }}
+        <b>{{ alerta.tipo }}</b> da OS {{ alerta.os.numero_os }} {{ placa(alerta.os.placa) }}
         <small>{{ alerta.os.cliente or 'Cliente não informado' }}{% if alerta.os.carro_modelo %}, {{ alerta.os.carro_modelo }}{% endif %}. Etapa atual: {{ alerta.os.status_label|lower }}</small>
       </div>
       <span class="prazo-situacao">{{ alerta.situacao|capitalize }}</span>

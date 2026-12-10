@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OS #{{ os.numero_os }} | Imprimir</title>
+  <title>OS {{ os.numero_os }} | Imprimir</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/impressao.css') }}">
 </head>
@@ -22,7 +22,8 @@
       </div>
       <div class="doc-numero">
         <span>Ordem de serviço</span>
-        <strong>#{{ os.numero_os }}</strong>
+        <strong>{{ os.numero_os }}</strong>
+        {% if os.numero_anterior %}<span>Sinistro / nº anterior: {{ os.numero_anterior }}</span>{% endif %}
         <span class="etapa">{{ os.status_label }}</span>
       </div>
     </header>

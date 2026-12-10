@@ -6,6 +6,7 @@ from extensions import db
 from models import OS, OSFoto
 from oficina.constantes import OPERACOES_OS, SEGURADORAS, STATUS_FLOW, STATUS_LABELS, TIPOS_FOTO, TIPOS_REPARO
 from oficina.fotos import resposta_foto, salvar_fotos
+from oficina.numeracao import proximo_numero
 from oficina.seguranca import admin_required, login_required
 from oficina.util import parse_date, parse_float
 
@@ -25,7 +26,7 @@ TITULOS_ETAPA = {
     "LIBERADA": "OS liberadas",
     "REPARO": "OS em reparo",
 }
-CAMPOS_TEXTO = ["numero_os", "cliente", "placa", "seguradora", "carro_modelo",
+CAMPOS_TEXTO = ["numero_anterior", "cliente", "placa", "seguradora", "carro_modelo",
                 "tipo_reparo", "tipo_operacao", "descricao_servico"]
 
 
@@ -35,7 +36,7 @@ def ler_formulario(form, os_atual=None):
     dados["placa"] = dados["placa"].upper()
     dados["tipo_operacao"] = dados["tipo_operacao"] or "Venda"
 
-    obrigatorios = ["numero_os", "cliente", "placa", "seguradora", "tipo_reparo"]
+    obrigatorios = ["cliente", "placa", "seguradora", "tipo_reparo"]
     if not all(dados[c] for c in obrigatorios) or not form.get("valor_pecas") or not form.get("valor_mao_obra"):
         return dados, "Preencha todos os campos obrigatórios (marcados com *)."
     seguradora_antiga = os_atual.seguradora if os_atual is not None else None
@@ -54,12 +55,6 @@ def ler_formulario(form, os_atual=None):
     if any(dados[c] < 0 for c in CAMPOS_VALOR):
         return dados, "Os valores não podem ser negativos."
 
-    duplicada = OS.query.filter(OS.numero_os == dados["numero_os"])
-    if os_atual is not None:
-        duplicada = duplicada.filter(OS.id != os_atual.id)
-    if duplicada.first():
-        return dados, f"Já existe uma OS com o número {dados['numero_os']}."
-
     for campo in CAMPOS_DATA:
         dados[campo] = parse_date(form.get(campo))
     dados["veiculo_terceiro"] = form.get("veiculo_terceiro") == "sim"
@@ -70,6 +65,7 @@ def ler_formulario(form, os_atual=None):
 def os_para_formulario(os_item):
     """Converte a OS salva nos valores que o formulario espera."""
     valores = {campo: getattr(os_item, campo) or "" for campo in CAMPOS_TEXTO}
+    valores["numero_os"] = os_item.numero_os
     for campo in CAMPOS_VALOR:
         valores[campo] = f"{getattr(os_item, campo) or 0:.2f}"
     valores["valor_os"] = f"{os_item.valor_os or os_item.valor_negociado or 0:.2f}"
@@ -100,16 +96,18 @@ def nova():
         dados, erro = ler_formulario(request.form)
         if erro:
             flash(erro, "danger")
-            return _tela_formulario(request.form)
+            valores = request.form.to_dict()
+            valores["numero_os"] = proximo_numero()
+            return _tela_formulario(valores)
 
-        nova_os = OS(**dados, status="CRIADA", criado_por=session["username"])
+        nova_os = OS(**dados, numero_os=proximo_numero(), status="CRIADA", criado_por=session["username"])
         db.session.add(nova_os)
         db.session.commit()
         salvar_fotos(OSFoto, "os_id", nova_os.id, "OS", tipo=request.form.get("tipo_foto"))
-        flash(f"OS #{nova_os.numero_os} criada.", "success")
+        flash(f"OS {nova_os.numero_os} criada.", "success")
         return redirect(url_for("ordens.lista"))
 
-    return _tela_formulario({"tipo_operacao": "Venda", "veiculo_terceiro": "nao"})
+    return _tela_formulario({"tipo_operacao": "Venda", "veiculo_terceiro": "nao", "numero_os": proximo_numero()})
 
 
 @bp.route("/listar_os")
@@ -164,7 +162,7 @@ def _filtrar_busca(query, busca):
     if not busca:
         return query
     termo = f"%{busca}%"
-    return query.filter(db.or_(OS.numero_os.ilike(termo), OS.placa.ilike(termo), OS.cliente.ilike(termo)))
+    return query.filter(db.or_(OS.numero_os.ilike(termo), OS.numero_anterior.ilike(termo), OS.placa.ilike(termo), OS.cliente.ilike(termo)))
 
 
 @bp.route("/editar_os/<int:id>", methods=["GET", "POST"])
@@ -176,7 +174,9 @@ def editar(id):
         dados, erro = ler_formulario(request.form, os_atual=os_item)
         if erro:
             flash(erro, "danger")
-            return _tela_formulario(request.form, os_item)
+            valores = request.form.to_dict()
+            valores["numero_os"] = os_item.numero_os
+            return _tela_formulario(valores, os_item)
 
         for campo, valor in dados.items():
             setattr(os_item, campo, valor)
@@ -185,7 +185,7 @@ def editar(id):
             os_item.status = status
         db.session.commit()
         salvar_fotos(OSFoto, "os_id", os_item.id, "OS", tipo=request.form.get("tipo_foto"))
-        flash(f"OS #{os_item.numero_os} atualizada.", "success")
+        flash(f"OS {os_item.numero_os} atualizada.", "success")
         return redirect(url_for("ordens.lista"))
 
     return _tela_formulario(os_para_formulario(os_item), os_item)
@@ -204,7 +204,7 @@ def excluir(id):
     numero = os_item.numero_os
     db.session.delete(os_item)
     db.session.commit()
-    flash(f"OS #{numero} excluída.", "success")
+    flash(f"OS {numero} excluída.", "success")
     return redirect(url_for("ordens.lista"))
 
 
@@ -217,7 +217,7 @@ def avancar(id):
     elif os_item.proxima_etapa:
         os_item.status = os_item.proxima_etapa
     db.session.commit()
-    flash(f"OS #{os_item.numero_os} avançou para {os_item.status_label.lower()}.", "success")
+    flash(f"OS {os_item.numero_os} avançou para {os_item.status_label.lower()}.", "success")
     destino = request.form.get("voltar") or ""
     return redirect(destino if destino.startswith("/") and not destino.startswith("//") else url_for("ordens.lista"))
 

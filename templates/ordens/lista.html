@@ -32,7 +32,7 @@
 {% for os in os_list %}
   <article class="os-card">
     <header class="os-topo">
-      <h2 class="os-numero"><small>OS</small>#{{ os.numero_os }}</h2>
+      <h2 class="os-numero"><small>OS</small>{{ os.numero_os }}{% if os.numero_anterior %}<small class="os-anterior">nº {{ os.numero_anterior }}</small>{% endif %}</h2>
       {{ placa(os.placa) }}
       {% if os.carro_modelo %}<span class="os-veiculo">{{ os.carro_modelo }}</span>{% endif %}
       {{ status(os.status) }}
@@ -92,7 +92,7 @@
       <a class="btn btn-sm" href="{{ url_for('ordens.imprimir', id=os.id) }}" target="_blank" rel="noopener">{{ icone('imprimir') }}Imprimir</a>
       {% if os.checklist_id %}<a class="btn btn-sm" href="{{ url_for('checklists.ver', id=os.checklist_id) }}">{{ icone('checklist') }}Checklist</a>{% endif %}
       {% if perfil_logado == 'admin' %}
-        {{ botao_post(url_for('ordens.excluir', id=os.id), 'Excluir', 'btn btn-sm btn-perigo', confirmar='Excluir a OS #' ~ os.numero_os ~ '? As fotos dela também serão apagadas.', icone_nome='lixo') }}
+        {{ botao_post(url_for('ordens.excluir', id=os.id), 'Excluir', 'btn btn-sm btn-perigo', confirmar='Excluir a OS ' ~ os.numero_os ~ '? As fotos dela também serão apagadas.', icone_nome='lixo') }}
       {% endif %}
       <span class="autor">Criada por {{ os.criado_por or '-' }}{% if os.data_criacao %} em {{ os.data_criacao|data }}{% endif %}</span>
     </footer>

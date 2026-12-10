@@ -10,6 +10,21 @@
 </div>
 
 <section class="painel">
+  <div class="painel-titulo"><h2>Orçamentos do Cilia</h2></div>
+  <p class="grupo-ajuda">No Cilia, abra <b>Orçamentos de Sinistros &gt; Pesquisa Avançada</b>, filtre os status em aberto, role a lista até o fim, aperte Ctrl+A e Ctrl+C e cole aqui. Cada orçamento novo vira uma OS com número da loja (PP-0001...). Placas que já têm OS aberta não são duplicadas.</p>
+  <form method="post" action="{{ url_for('importacao.cilia_texto') }}" class="form-layout">
+    {{ csrf() }}
+    <div class="campo">
+      <label for="f-texto-cilia">Texto copiado do Cilia</label>
+      <textarea id="f-texto-cilia" name="texto" rows="8" required></textarea>
+    </div>
+    <div class="acoes" style="margin-top:0">
+      <button class="btn btn-primario" type="submit">{{ icone('upload') }}Criar OS do Cilia</button>
+    </div>
+  </form>
+</section>
+
+<section class="painel">
   <div class="painel-titulo"><h2>1. Registros do sistema antigo</h2></div>
   <form method="post" action="{{ url_for('importacao.registros') }}" class="form-layout">
     {{ csrf() }}

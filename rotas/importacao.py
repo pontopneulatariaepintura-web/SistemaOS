@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from extensions import db
 from models import ImportacaoFoto
-from oficina import importacao
+from oficina import cilia, importacao
 from oficina.seguranca import admin_required
 
 bp = Blueprint("importacao", __name__)
@@ -84,3 +84,26 @@ def usuarios():
         return redirect(url_for("importacao.index"))
     flash(f"{criados} usuário(s) copiados de {total} encontrados. Eles entram com a mesma senha de antes.", "success")
     return redirect(url_for("usuarios.index"))
+
+
+@bp.route("/importar/cilia", methods=["POST"])
+@admin_required
+def cilia_texto():
+    texto = request.form.get("texto") or ""
+    try:
+        resumo = cilia.importar(texto, usuario="cilia")
+    except Exception as erro:  # noqa: BLE001
+        db.session.rollback()
+        flash(f"Não foi possível ler o texto do Cilia: {erro}", "danger")
+        return redirect(url_for("importacao.index"))
+    if not resumo["lidos"]:
+        flash("Nenhum orçamento encontrado no texto. Copie a lista inteira da tela Orçamentos de Sinistros do Cilia.", "warning")
+        return redirect(url_for("importacao.index"))
+    criadas = resumo["criadas"]
+    msg = f"{resumo['lidos']} orçamento(s) lidos do Cilia. {len(criadas)} OS criada(s)"
+    if criadas:
+        msg += f" ({criadas[0]} a {criadas[-1]})" if len(criadas) > 1 else f" ({criadas[0]})"
+    if resumo["ja_existiam"]:
+        msg += f". {len(resumo['ja_existiam'])} já estavam no sistema"
+    flash(msg + ".", "success")
+    return redirect(url_for("ordens.lista", status="VISTORIA"))

@@ -44,7 +44,7 @@
       <tbody>
         {% for os in ordens %}
         <tr>
-          <td><a href="{{ url_for('ordens.editar', id=os.id) }}"><b>#{{ os.numero_os }}</b></a></td>
+          <td><a href="{{ url_for('ordens.editar', id=os.id) }}"><b>{{ os.numero_os }}</b></a></td>
           <td>{{ os.cliente or '-' }}</td>
           <td>{{ os.placa or '-' }}</td>
           <td>{{ status(os.status) }}</td>

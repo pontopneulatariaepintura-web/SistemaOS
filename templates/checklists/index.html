@@ -36,7 +36,7 @@
         <td>{{ item.vistoriador or '-' }}</td>
         <td>{{ item.tipo or '-' }}</td>
         <td class="num">{{ item.fotos|length }}</td>
-        <td>{% if item.os %}<a href="{{ url_for('ordens.editar', id=item.os.id) }}">#{{ item.os.numero_os }}</a>{% else %}<span class="muted">Sem OS</span>{% endif %}</td>
+        <td>{% if item.os %}<a href="{{ url_for('ordens.editar', id=item.os.id) }}">{{ item.os.numero_os }}</a>{% else %}<span class="muted">Sem OS</span>{% endif %}</td>
         <td class="acoes-cel"><a class="btn btn-sm" href="{{ url_for('checklists.ver', id=item.id) }}">Abrir</a></td>
       </tr>
       {% else %}

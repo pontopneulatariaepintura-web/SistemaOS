@@ -30,6 +30,7 @@ COLUNAS_ADICIONADAS = {
         "fechamento_id": "INTEGER",
         "checklist_id": "INTEGER",
         "origem_id": "VARCHAR(40)",
+        "numero_anterior": "VARCHAR(60)",
     },
     "os_foto": {
         "tipo": "VARCHAR(20)",
@@ -90,3 +91,5 @@ def preparar_banco():
     db.create_all()
     garantir_colunas()
     garantir_admin()
+    from oficina.numeracao import numerar_antigas
+    numerar_antigas()

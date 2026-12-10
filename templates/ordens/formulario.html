@@ -2,13 +2,13 @@
 {% from "partials/macros.html" import icone, placa, status, trilho, csrf, campo_moeda with context %}
 {% set editando = os is not none %}
 {% set v = valores %}
-{% block title %}{{ 'Editar OS #' ~ os.numero_os if editando else 'Nova OS' }}{% endblock %}
+{% block title %}{{ 'Editar OS ' ~ os.numero_os if editando else 'Nova OS' }}{% endblock %}
 {% block content %}
 <a class="voltar" href="{{ url_for('ordens.lista') }}">{{ icone('voltar') }}Ordens de serviço</a>
 <div class="cabecalho">
   <div>
     {% if editando %}
-      <h1>OS #{{ os.numero_os }}</h1>
+      <h1>OS {{ os.numero_os }}</h1>
       <p class="resumo">{{ placa(os.placa) }} {% if os.carro_modelo %}{{ os.carro_modelo }}, {% endif %}{{ os.cliente or 'cliente não informado' }}</p>
     {% else %}
       <h1>Nova ordem de serviço</h1>
@@ -48,8 +48,13 @@
     <legend>Cliente e veículo</legend>
     <div class="campos campos-3">
       <div class="campo">
-        <label for="f-numero_os">Número da OS<span class="obrigatorio" aria-hidden="true">*</span></label>
-        <input id="f-numero_os" type="text" name="numero_os" value="{{ v.get('numero_os', '') }}" required autocomplete="off">
+        <label for="f-numero_os">Número interno</label>
+        <input id="f-numero_os" type="text" value="{{ v.get('numero_os', '') }}" readonly tabindex="-1" aria-describedby="ajuda-numero">
+        <small id="ajuda-numero" class="muted">{{ 'Gerado pelo sistema.' if not os else 'Não muda.' }}</small>
+      </div>
+      <div class="campo">
+        <label for="f-numero_anterior">Nº do sinistro / anterior</label>
+        <input id="f-numero_anterior" type="text" name="numero_anterior" value="{{ v.get('numero_anterior', '') }}" maxlength="60" autocomplete="off" placeholder="Opcional">
       </div>
       <div class="campo">
         <label for="f-placa">Placa<span class="obrigatorio" aria-hidden="true">*</span></label>
@@ -180,7 +185,7 @@
 
 {# Formularios separados (um form nao pode ficar dentro de outro) #}
 {% if editando and perfil_logado == 'admin' %}
-<form id="excluir-os" method="post" action="{{ url_for('ordens.excluir', id=os.id) }}" data-confirmar="Excluir a OS #{{ os.numero_os }}? As fotos dela também serão apagadas.">{{ csrf() }}</form>
+<form id="excluir-os" method="post" action="{{ url_for('ordens.excluir', id=os.id) }}" data-confirmar="Excluir a OS {{ os.numero_os }}? As fotos dela também serão apagadas.">{{ csrf() }}</form>
 {% for foto in os.fotos %}
 <form id="excluir-foto-{{ foto.id }}" method="post" action="{{ url_for('ordens.excluir_foto', id=foto.id) }}" data-confirmar="Excluir esta foto?">{{ csrf() }}</form>
 {% endfor %}

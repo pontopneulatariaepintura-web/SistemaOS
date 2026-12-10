@@ -106,9 +106,8 @@ def gerar_os(id):
         flash("Este checklist já tem uma OS.", "info")
         return redirect(url_for("ordens.editar", id=item.os.id))
 
-    numero = f"CL-{item.id}"
-    while OS.query.filter_by(numero_os=numero).first():
-        numero += "A"
+    from oficina.numeracao import proximo_numero
+    numero = proximo_numero()
     nova = OS(
         numero_os=numero,
         cliente=item.cliente or "Não informado",
@@ -135,7 +134,7 @@ def gerar_os(id):
                               tipo=foto.tipo, data=foto.data))
     item.os_id = nova.id
     db.session.commit()
-    flash(f"OS #{nova.numero_os} criada a partir do checklist. Complete os valores.", "success")
+    flash(f"OS {nova.numero_os} criada a partir do checklist. Complete os valores.", "success")
     return redirect(url_for("ordens.editar", id=nova.id))
 
 

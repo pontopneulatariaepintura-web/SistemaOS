@@ -65,17 +65,6 @@ def _numero(valor):
         return 0.0
 
 
-def _numero_os_livre(numero, origem_id, usados):
-    """Numero da OS sem repetir. usados: {numero_os: origem_id} ja no banco."""
-    numero = (numero or "").strip() or f"IMP-{origem_id}"
-    candidato, sufixo = numero, 2
-    while candidato in usados and usados[candidato] != origem_id:
-        candidato = f"{numero}-{sufixo}"
-        sufixo += 1
-    usados[candidato] = origem_id
-    return candidato
-
-
 def _preencher_checklist(registro, item):
     registro.placa = (item.get("plate") or item.get("budgetPlate") or "").upper()
     registro.veiculo = item.get("vehicle") or item.get("budgetVehicle") or ""
@@ -150,7 +139,8 @@ def importar_registros(base):
     cl_existentes = {c.origem_id: c for c in Checklist.query.filter(Checklist.origem_id.isnot(None))}
     os_existentes = {o.origem_id: o for o in OS.query.filter(OS.origem_id.isnot(None))}
     pecas_existentes = {p.origem_id: p for p in EstoquePeca.query.filter(EstoquePeca.origem_id.isnot(None))}
-    numeros_usados = dict(db.session.query(OS.numero_os, OS.origem_id).all())
+    from oficina.numeracao import Sequencia
+    sequencia = Sequencia()
     na_fila = {(f.alvo, f.alvo_id, f.url) for f in db.session.query(
         ImportacaoFoto.alvo, ImportacaoFoto.alvo_id, ImportacaoFoto.url)}
 
@@ -169,12 +159,12 @@ def importar_registros(base):
         for item in sistema.get("ordens", []):
             origem = f"os-{item['id']}"
             registro = os_existentes.get(origem)
-            numero = _numero_os_livre(item.get("numeroOs"), origem, numeros_usados)
             if not registro:
-                registro = OS(origem_id=origem, criado_por="importação")
+                registro = OS(origem_id=origem, criado_por="importação", numero_os=sequencia.proximo())
                 db.session.add(registro)
                 resumo["os"] += 1
-            registro.numero_os = numero
+            if not registro.numero_anterior:
+                registro.numero_anterior = (item.get("numeroOs") or "").strip()[:60] or None
             _preencher_os(registro, item)
             pares_os.append((registro, item))
 

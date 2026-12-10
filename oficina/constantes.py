@@ -17,7 +17,7 @@ SEGURADORAS = [
     "Porto Seguro", "Tokio", "HDI", "Yellum", "Mapfr", "Zurich", "MaxPar", "Car Glass",
     "Alura", "Allianz", "Youse", "Suhai", "Bradesco", "Itau", "Mithsui", "Santander",
     "Sura", "Loovi", "Conecta", "Pioneira", "Alfa", "Guara", "Potencia BR", "Protefort",
-    "Particular", "Não informado",
+    "Universo AGV", "Particular", "Não informado",
 ]
 
 CONDICOES_PECA = ["Original", "Peça paralela", "Genérica", "Alternativa", "Similar"]

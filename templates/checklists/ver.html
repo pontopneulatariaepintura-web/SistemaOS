@@ -12,7 +12,7 @@
     <a class="btn" href="{{ url_for('checklists.imprimir', id=item.id) }}" target="_blank" rel="noopener">{{ icone('imprimir') }}Imprimir</a>
     <a class="btn" href="{{ url_for('checklists.editar', id=item.id) }}">{{ icone('editar') }}Editar</a>
     {% if item.os %}
-      <a class="btn btn-escuro" href="{{ url_for('ordens.editar', id=item.os.id) }}">{{ icone('os') }}Abrir OS #{{ item.os.numero_os }}</a>
+      <a class="btn btn-escuro" href="{{ url_for('ordens.editar', id=item.os.id) }}">{{ icone('os') }}Abrir OS {{ item.os.numero_os }}</a>
     {% else %}
       {{ botao_post(url_for('checklists.gerar_os', id=item.id), 'Gerar OS', 'btn btn-primario', confirmar='Criar uma OS com os dados e as fotos deste checklist?', icone_nome='os') }}
     {% endif %}

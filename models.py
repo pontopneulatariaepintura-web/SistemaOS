@@ -30,7 +30,8 @@ class User(db.Model):
 
 class OS(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    numero_os = db.Column(db.String(20), unique=True, nullable=False)
+    numero_os = db.Column(db.String(20), unique=True, nullable=False)  # interno: PP-0001
+    numero_anterior = db.Column(db.String(60))  # n. antigo / sinistro da seguradora
     cliente = db.Column(db.String(120))
     placa = db.Column(db.String(20))
     seguradora = db.Column(db.String(120))
